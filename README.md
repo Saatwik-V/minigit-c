@@ -23,6 +23,17 @@ suite that compares it against real Git.
   <img src="docs/assets/flow.svg" width="100%" alt="Objects, trees, index, commit, then log and refs">
 </picture>
 
+## Try it in your browser
+
+**[minigit-demo.vercel.app](https://minigit-demo.vercel.app)** runs this program in your browser: the C sources in `src/`, unchanged,
+compiled to WebAssembly with `zig cc`, working on an in-memory folder. An eight-step tour makes commits, branches, merges and
+resolves a conflict, and the history graph is drawn from the real `minigit log --parents` output as you go. Nothing is
+uploaded or saved.
+
+<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo at the merge-conflict step: a terminal on the left, a commit graph with two branches and a conflicted file on the right"></a>
+
+<sub>The demo at the merge-conflict step. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
+
 ## Watch the walkthrough
 
 https://github.com/user-attachments/assets/16d0b423-8ce2-44bd-8ee0-52bf3b2acae8
@@ -161,6 +172,7 @@ Start at [docs/README.md](docs/README.md). In short:
 src/        the library (object, tree, index, commit, refs, diff, merge, gc, ...) and the commands (cmd_*.c, main.c)
 tests/      test_*.c (unit), it_*.sh (integration), py_*.py (differential + model fuzz), lib.sh, testlib.h
 scripts/    demo.sh, bench.sh, mutation-check.py, check-no-secrets.sh, record-test-run.sh
+web/        the browser demo: WebAssembly build script, in-memory file system runner, page and tests
 docs/       numbered documents, results/ (raw outputs), assets/ (diagrams), course-report/ (the original lab submission)
 .github/    CI workflow
 ```
