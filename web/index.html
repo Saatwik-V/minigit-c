@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>minigit in your browser: a version control system written in C</title>
   <meta name="description" content="Try minigit, a Git-style version control system written in C, running in your browser as WebAssembly. Make commits, branch, merge and resolve a conflict.">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta name="theme-color" content="#1f1230">
   <meta property="og:title" content="minigit in your browser">
   <meta property="og:description" content="A version control system written in C, compiled to WebAssembly. Commit, branch, merge and fix a conflict without installing anything.">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -13,40 +13,43 @@
 <body>
   <a class="skip" href="#cmd">Skip to the terminal</a>
 
-  <header class="hero">
-    <div class="top">
-      <div class="brand">
-        <svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M12 6V34M12 22C12 14 28 18 28 10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
-          <circle cx="12" cy="6" r="4.5" fill="#ff6a4d"/><circle cx="12" cy="34" r="4.5" fill="#ff6a4d"/><circle cx="28" cy="10" r="4.5" fill="#f2c14e"/>
-        </svg>
-        <span class="brand-name">minigit</span>
-        <span class="brand-sub">a version control system in C, by V Saatwik</span>
-      </div>
-      <nav class="links" aria-label="Project links">
-        <a href="https://github.com/Saatwik-V/minigit-c">Source on GitHub</a>
-        <a href="#try">Try the whole tool</a>
-        <a href="#about">What is running here</a>
-      </nav>
-    </div>
-
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <h1>Change one letter. Get a different name.</h1>
-        <p class="hero-lede">minigit names every file, folder and commit after what is inside it. Edit the text and watch the file's name change. The program computing it is a version control system written in C, running in this tab as WebAssembly.</p>
-        <label class="probe-label" for="probe"><span>notes.txt</span><span class="probe-size" id="probe-size"></span></label>
-        <textarea id="probe" rows="3" spellcheck="false" autocapitalize="none" autocomplete="off" disabled>hello</textarea>
-      </div>
-
-      <div class="hero-hash">
-        <p class="hash-cap">The name minigit gives this file</p>
-        <div class="namehash" id="hash" role="img" aria-label="loading"></div>
-        <p class="hash-delta" id="hash-delta" aria-live="polite">Starting minigit.</p>
-        <p class="hash-proof">Real Git, in its SHA-256 mode, gives the same bytes the same name. For the starting text, <code>hello</code>, check it yourself:
-          <code class="cmd">git init --object-format=sha256 t &amp;&amp; cd t &amp;&amp; printf hello | git hash-object --stdin</code></p>
-      </div>
-    </div>
+  <header class="top">
+    <a class="brand" href="#name">
+      <svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M12 6V34M12 22C12 14 28 18 28 10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="12" cy="6" r="4.5"/><circle cx="12" cy="34" r="4.5"/><circle cx="28" cy="10" r="4.5"/>
+      </svg>
+      <span class="brand-name">minigit</span>
+      <span class="brand-sub">a version control system in C, by V Saatwik</span>
+    </a>
+    <nav class="links" aria-label="Page">
+      <a href="#story">Story</a>
+      <a href="#yours">Try it</a>
+      <a href="#proof">Proof</a>
+      <a href="https://github.com/Saatwik-V/minigit-c">GitHub</a>
+    </nav>
   </header>
+
+  <section class="hero" id="name" aria-labelledby="hero-title">
+    <h1 id="hero-title">Everything is named by what is inside it.</h1>
+    <div class="probe">
+      <label for="probe"><span>notes.txt</span><span id="probe-size"></span></label>
+      <textarea id="probe" rows="2" spellcheck="false" autocapitalize="none" autocomplete="off" disabled>hello</textarea>
+    </div>
+    <div class="namebox">
+      <div class="namehash" id="hash" role="img" aria-label="Starting minigit"></div>
+    </div>
+    <p class="hash-delta" id="hash-delta" aria-live="polite">Starting minigit.</p>
+    <p class="hero-what">That name is computed here, in your browser, by a Git-style version control system written in C.</p>
+    <div class="hero-foot">
+      <a class="btn primary" href="#story">See it become history</a>
+      <details class="hash-proof">
+        <summary>Check the name against real Git</summary>
+        <p>Git in its SHA-256 mode gives the same bytes the same name. For the starting text, <code>hello</code>:</p>
+        <code class="cmd">git init --object-format=sha256 t &amp;&amp; cd t &amp;&amp; printf hello | git hash-object --stdin</code>
+      </details>
+    </div>
+  </section>
 
   <main id="try">
     <div class="try-head">
