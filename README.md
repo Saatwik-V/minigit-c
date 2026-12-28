@@ -41,6 +41,12 @@ https://github.com/user-attachments/assets/16d0b423-8ce2-44bd-8ee0-52bf3b2acae8
 
 <sub>About 90 seconds: the problem, the approach, how it fits together, then proof from the tests that compare minigit with real Git.</sub>
 
+### The browser demo
+
+https://github.com/user-attachments/assets/4c6a6116-dc25-4c93-ac8c-918824895081
+
+<sub>About 62 seconds, no sound, a screen recording of the live page: one changed letter changes the name, then the scrolling eight-step story (commit, branch, merge, conflict, fsck) and the proof section.</sub>
+
 ## What it can do
 
 | | |
