@@ -121,3 +121,53 @@ the permitted ones. Font licence files are copied to `web/public/licenses/`.
 * **Hash-derived colours per object: cut.** Pretty, but a second colour system competing with the lanes.
 * **Fraunces headline: cut.** A high-contrast serif over a dark field is a familiar template, and the hash should be the
   only loud thing on the first screen.
+
+## 8. Result
+
+### Before and after
+
+| Before | After |
+|---|---|
+| ![Before, desktop](assets/redesign/before-desktop.png) | ![After, first screen](assets/redesign/after-desktop-first.png) |
+| | ![After, a story beat](assets/redesign/after-desktop-story.png) |
+| | ![After, proof](assets/redesign/after-desktop-proof.png) |
+| ![Before, phone](assets/redesign/before-phone.png) | ![After, phone first screen](assets/redesign/after-phone-first.png) |
+| | ![After, phone story](assets/redesign/after-phone-story.png) |
+
+### Measured
+
+Lighthouse 12, run locally against `vite preview` on a MacBook Air M4. Scores for the deployed site will differ.
+
+| | Performance | Accessibility | LCP | Layout shift | Blocking time |
+|---|---|---|---|---|---|
+| Mobile, after (3 runs) | 100 | 100 | 1.5 s | 0 | 0 ms |
+| Desktop, after (before the font preload) | 100 | 100 | 0.8 s | 0 | 0 ms |
+| Mobile, `main` (1 run) | 84 | 100 | 4.4 s | | |
+
+* **Frame times** while the story played: median and 95th percentile 16.7 ms at 1440 px, and at 390 px with the CPU slowed
+  4x. This is Chrome emulation on a fast laptop, **not a real mid-range phone**.
+* **axe-core** (WCAG 2.0 and 2.1, A and AA): no violations on the story, conflict, inspector and opened-proof states.
+* `npm test`: 31 of 31 (the original 17 plus 14 new), against the committed wasm. `make test` passes on this Mac; its
+  Git comparison runs 1,275 checks there, not the 1,295 of the recorded Ubuntu run that the page quotes and names.
+* No console errors. No horizontal scroll at 320, 390, 844, 900, 1280 or 1440 px.
+* Keyboard: the whole page is reachable with Tab; Back, Next, object opening and Escape work.
+
+### Where the build departed from the plan
+
+* The graph uses no `HEAD` ring: it repeated the `HEAD` label beside it (the "remove one accessory" cut).
+* Phone landscape needed its own layout (side by side), which the plan did not foresee.
+
+### Honest rating: 7.5 / 10
+
+The first screen and the single stage are clear improvements. What holds it back:
+
+* **Desktop has a lot of empty space** in the reading column and in the graph panel during the first three steps.
+* **Object chips mean little until clicked.** Seven hex characters and a shape are honest, but a first-time visitor has
+  to discover that they open.
+* **The graph is small.** Seven commits in a narrow column; on phones it scrolls inside a 56% window.
+* **Scroll-driven commands can surprise.** Scrolling back rebuilds the repository. Typing your own command pauses that,
+  but a command that only reads does not, by design.
+* **Not tested on real phones, Safari or Firefox.** Everything above is Chrome on macOS. `scrollend` is missing in some
+  Safari versions, where a focused control could stay under the dock until the next scroll.
+* **The merge "join" animation is brief** (0.9 s) and easy to miss if you are reading the text column.
+* The project walkthrough video in the README still shows the project, not this page; it was not re-recorded.
