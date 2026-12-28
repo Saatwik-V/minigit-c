@@ -33,3 +33,7 @@ secrets.*
 # Python caches (used by the test drivers)
 __pycache__/
 *.pyc
+
+# Browser demo (web/): dependencies and build output
+/web/node_modules/
+/web/dist/
