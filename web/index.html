@@ -121,7 +121,57 @@
         </li>
       </template>
     </section>
+
+    <section class="proof" id="proof" aria-labelledby="proof-title">
+      <h2 id="proof-title">How you know it works</h2>
+      <div class="bento">
+        <article class="tile big">
+          <p class="num">0</p>
+          <p class="what">differences from real Git in 1,295 comparisons of object ids, diffs and merges</p>
+          <details data-evidence="git"><summary>Show the recorded run</summary>
+            <p>The same content is built in minigit and in Git's SHA-256 mode, then compared: blob, tree and commit ids, unified diffs, merged trees and conflict files. <a href="https://github.com/Saatwik-V/minigit-c/blob/main/tests/py_vs_git.py">Read the test</a>.</p>
+            <pre></pre></details>
+        </article>
+        <article class="tile wide">
+          <p class="num">73,933</p>
+          <p class="what">checks in one <code>make test</code>: 68,156 unit, 359 integration, 5,418 Python</p>
+          <details data-evidence="checks"><summary>Show the output</summary>
+            <p>Most unit checks come from seeded fuzzers. Recorded on Ubuntu 24.04, x86-64. macOS is tested by CI, not by hand.</p>
+            <pre></pre></details>
+        </article>
+        <article class="tile">
+          <p class="num">16 of 16</p>
+          <p class="what">deliberately planted bugs caught by the tests</p>
+          <details data-evidence="mutants"><summary>List the bugs</summary><pre></pre></details>
+        </article>
+        <article class="tile">
+          <p class="num">~5,000</p>
+          <p class="what">lines of C, no dependencies</p>
+          <ul class="srclinks">
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/object.c">Object store</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/merge.c">Three-way merge</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/diff.c">Myers diff</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/docs/04-design-decisions.md">Design decisions</a></li>
+          </ul>
+        </article>
+        <article class="tile limits">
+          <h3>What it does not do</h3>
+          <ul>
+            <li>Local only: no clone, fetch or push.</li>
+            <li>No packfiles, and no rename detection.</li>
+            <li>No rebase, stash or reset.</li>
+            <li>Git cannot open a <code>.minigit</code> folder: ids and bytes match, the on-disk layout does not.</li>
+            <li>In the browser there are no file permission bits or symlinks, and <code>fsync</code> does nothing.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
   </main>
+
+  <footer class="about">
+    <p>This page runs the unmodified C sources in <a href="https://github.com/Saatwik-V/minigit-c/tree/main/src"><code>src/</code></a>, compiled to WebAssembly with <code>zig cc</code>, on a folder held in memory. Nothing is uploaded or saved.</p>
+    <p>Started as a PES University Operating Systems lab, then extended and tested by V Saatwik. <a href="https://github.com/Saatwik-V/minigit-c#credits">What the course provided</a>.</p>
+  </footer>
 
   <script type="module" src="/src/main.js"></script>
 </body>

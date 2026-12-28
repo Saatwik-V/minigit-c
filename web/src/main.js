@@ -3,6 +3,7 @@ import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
 import './style.css';
 import './stage.css';
+import './proof.css';
 import { Machine, loadModule } from './minigit.js';
 import { Shell } from './shell.js';
 import { TOUR } from './tour.js';
@@ -11,6 +12,7 @@ import { Stage } from './stage.js';
 import { Director, activeBeat } from './story.js';
 import { fingerprint, flipBit, commitClock } from './objects.js';
 import { startHero } from './hero.js';
+import { startProof } from './proof.js';
 import { reducedMotion } from './motion.js';
 import { esc } from './graph.js';
 
@@ -184,6 +186,7 @@ function wire() {
 async function boot() {
   buildBeats();
   wire();
+  startProof();
   syncControls();
   try {
     module = await loadModule('./minigit.wasm');
