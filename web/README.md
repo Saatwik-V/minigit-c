@@ -10,10 +10,23 @@ web/
   src/minigit.js        runs the wasm with an in-memory WASI file system (also used by the tests, in Node)
   src/shell.js          a tiny shell: echo, cat, ls, cd, mkdir, rm, mv, cp and minigit
   src/repo.js           parses `log --parents` and `status`, lays out the commit graph
-  src/probe.js          the front-door box: the name minigit gives any text (add + ls-files -s on a scratch folder)
-  src/main.js           the page: front-door box, tour, terminal, history graph, file list
+  src/probe.js          the name minigit gives any text (add + ls-files -s on a scratch folder)
+  src/hero.js           the first screen
+  src/story.js          which tour steps should have run for what is on screen (pure, tested)
+  src/tour.js           the eight steps: real commands
+  src/stage.js          history graph, object store, files, conflict view and object inspector
+  src/graph.js          the graph as SVG plus labels
+  src/terminal.js       the terminal
+  src/objects.js        reading the object store, the commit clock, the one-bit tamper (pure, tested)
+  src/motion.js         the character roll and the spring
+  src/proof.js          loads the recorded test output behind each number
+  src/evidence/         copies of ../docs/results/ (a test keeps them identical)
+  src/main.js           wires the above together
   tests/                node --test; includes a parity test against a real disk
 ```
+
+When `docs/results/test-run.txt` or `mutation-check.txt` changes, copy it into `src/evidence/` and update the numbers in
+`index.html`; `npm test` fails until they agree.
 
 ## Run it
 
@@ -21,7 +34,7 @@ web/
 cd web
 npm ci
 npm run dev        # http://localhost:5173
-npm test           # 17 tests: parsers, shell, the whole tour, parity with a real disk, and names checked against real Git
+npm test           # parsers, shell, story logic, the whole tour, parity with a real disk, names checked against real Git, page numbers
 npm run build      # static site in dist/
 ```
 

@@ -5,110 +5,174 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>minigit in your browser: a version control system written in C</title>
   <meta name="description" content="Try minigit, a Git-style version control system written in C, running in your browser as WebAssembly. Make commits, branch, merge and resolve a conflict.">
-  <meta name="theme-color" content="#0b1f3a">
+  <meta name="theme-color" content="#1f1230">
   <meta property="og:title" content="minigit in your browser">
   <meta property="og:description" content="A version control system written in C, compiled to WebAssembly. Commit, branch, merge and fix a conflict without installing anything.">
+  <link rel="preload" href="/node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 </head>
 <body>
   <a class="skip" href="#cmd">Skip to the terminal</a>
 
-  <header class="hero">
-    <div class="top">
-      <div class="brand">
-        <svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">
-          <path d="M12 6V34M12 22C12 14 28 18 28 10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
-          <circle cx="12" cy="6" r="4.5" fill="#ff6a4d"/><circle cx="12" cy="34" r="4.5" fill="#ff6a4d"/><circle cx="28" cy="10" r="4.5" fill="#f2c14e"/>
-        </svg>
-        <span class="brand-name">minigit</span>
-        <span class="brand-sub">a version control system in C, by V Saatwik</span>
-      </div>
-      <nav class="links" aria-label="Project links">
-        <a href="https://github.com/Saatwik-V/minigit-c">Source on GitHub</a>
-        <a href="#try">Try the whole tool</a>
-        <a href="#about">What is running here</a>
-      </nav>
-    </div>
-
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <h1>Change one letter. Get a different name.</h1>
-        <p class="hero-lede">minigit names every file, folder and commit after what is inside it. Edit the text and watch the file's name change. The program computing it is a version control system written in C, running in this tab as WebAssembly.</p>
-        <label class="probe-label" for="probe"><span>notes.txt</span><span class="probe-size" id="probe-size"></span></label>
-        <textarea id="probe" rows="3" spellcheck="false" autocapitalize="none" autocomplete="off" disabled>hello</textarea>
-      </div>
-
-      <div class="hero-hash">
-        <p class="hash-cap">The name minigit gives this file</p>
-        <div class="namehash" id="hash" role="img" aria-label="loading"></div>
-        <p class="hash-delta" id="hash-delta" aria-live="polite">Starting minigit.</p>
-        <p class="hash-proof">Real Git, in its SHA-256 mode, gives the same bytes the same name. For the starting text, <code>hello</code>, check it yourself:
-          <code class="cmd">git init --object-format=sha256 t &amp;&amp; cd t &amp;&amp; printf hello | git hash-object --stdin</code></p>
-      </div>
-    </div>
+  <header class="top">
+    <a class="brand" href="#name">
+      <svg class="glyph" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M12 6V34M12 22C12 14 28 18 28 10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="12" cy="6" r="4.5"/><circle cx="12" cy="34" r="4.5"/><circle cx="28" cy="10" r="4.5"/>
+      </svg>
+      <span class="brand-name">minigit</span>
+      <span class="brand-sub">a version control system in C, by V Saatwik</span>
+    </a>
+    <nav class="links" aria-label="Page">
+      <a href="#story">Story</a>
+      <a href="#yours">Try it</a>
+      <a href="#proof">Proof</a>
+      <a href="https://github.com/Saatwik-V/minigit-c">GitHub</a>
+    </nav>
   </header>
 
-  <main id="try">
-    <div class="try-head">
-      <h2>Now use the whole tool</h2>
-      <p>Eight short steps with the real commands: save a snapshot, branch, merge, cause a conflict and fix it. Or type your own in the terminal.</p>
+  <section class="hero" id="name" aria-labelledby="hero-title">
+    <h1 id="hero-title">Everything is named by what is inside it.</h1>
+    <div class="probe">
+      <label for="probe"><span>notes.txt</span><span id="probe-size"></span></label>
+      <textarea id="probe" rows="2" spellcheck="false" autocapitalize="none" autocomplete="off" disabled>hello</textarea>
     </div>
-    <section class="tour" aria-labelledby="tour-title">
-      <div class="tour-head">
-        <p class="tour-count" id="tour-count"></p>
-        <h2 id="tour-title"></h2>
-        <p class="tour-why" id="tour-why"></p>
-      </div>
-      <pre class="tour-cmds" id="tour-cmds" aria-label="Commands for this step"></pre>
-      <div class="tour-actions">
-        <button class="btn primary" id="tour-run" type="button">Run these commands</button>
-        <div class="tour-nav">
-          <button class="btn quiet" id="tour-back" type="button">Back</button>
-          <button class="btn quiet" id="tour-next" type="button">Next</button>
+    <div class="namebox">
+      <div class="namehash" id="hash" role="img" aria-label="Starting minigit"></div>
+    </div>
+    <p class="hash-delta" id="hash-delta" aria-live="polite">Starting minigit.</p>
+    <p class="hero-what">That name is computed here, in your browser, by a Git-style version control system written in C.</p>
+    <div class="hero-foot">
+      <a class="btn primary" href="#story">See it become history</a>
+      <details class="hash-proof">
+        <summary>Check the name against real Git</summary>
+        <p>Git in its SHA-256 mode gives the same bytes the same name. For the starting text, <code>hello</code>:</p>
+        <code class="cmd">git init --object-format=sha256 t &amp;&amp; cd t &amp;&amp; printf hello | git hash-object --stdin</code>
+      </details>
+    </div>
+  </section>
+
+  <main>
+    <section class="story" id="story" aria-labelledby="story-title">
+      <h2 class="sr" id="story-title">The story, step by step</h2>
+
+      <div class="column">
+        <noscript><p class="beat">This demo runs the program in your browser, so it needs JavaScript.</p></noscript>
+        <ol class="beats" id="beats"></ol>
+        <div class="dock" role="group" aria-label="Story controls">
+          <p class="paused" id="paused" hidden>You changed the repository, so the story is paused. <button type="button" class="chip" id="resume">Resume the story</button></p>
+          <div class="dock-row">
+            <button type="button" class="btn ghost" id="tour-back">Back</button>
+            <span id="dock-count">Start</span>
+            <button type="button" class="btn ghost" id="tour-run">Run again</button>
+            <button type="button" class="btn solid" id="tour-next">Next</button>
+          </div>
         </div>
       </div>
-      <ol class="tour-bar" id="tour-bar" aria-hidden="true"></ol>
+
+      <div class="stage-wrap" id="stage-wrap">
+        <div class="stage" id="stage" data-tab="graph">
+          <div class="tabs" role="group" aria-label="What to show">
+            <button type="button" data-tab-button="graph" aria-pressed="true">Graph</button>
+            <button type="button" data-tab-button="term" aria-pressed="false">Terminal</button>
+            <button type="button" data-tab-button="files" aria-pressed="false">Files</button>
+          </div>
+
+          <div class="panel graph-panel">
+            <div class="panel-head"><h3>History</h3><span class="branch" id="branch" hidden></span></div>
+            <div id="graph" class="graph-wrap"></div>
+            <div class="conflict" id="conflict" hidden></div>
+            <div class="panel-head"><h3>Object store</h3><span class="muted" id="store-count"></span><span class="legend" aria-hidden="true"><span class="obj blob"><i></i>file</span><span class="obj tree"><i></i>folder</span><span class="obj commit"><i></i>commit</span></span></div>
+            <ul class="store" id="store" aria-label="Objects. Choose one to open it."></ul>
+            <div class="inspect" id="inspect" role="dialog" aria-labelledby="inspect-title" hidden>
+              <div class="inspect-head"><h3 id="inspect-title"></h3><button type="button" class="chip" id="inspect-close">Close</button></div>
+              <p class="inspect-cmd" id="inspect-cmd"></p>
+              <pre id="inspect-body"></pre>
+            </div>
+          </div>
+
+          <div class="panel files-panel"><h3>Files</h3><ul class="files" id="files"></ul></div>
+
+          <section class="panel term" aria-label="Terminal">
+            <div class="panel-head"><h3>Terminal</h3><span class="muted">in memory, gone when you close the tab</span>
+              <span class="term-tools"><button class="chip" id="btn-clear" type="button">Clear</button><button class="chip" id="btn-reset" type="button">Start over</button></span></div>
+            <div class="term-body" id="term-body">
+              <div class="term-out" id="out" role="log" aria-live="polite" aria-relevant="additions"></div>
+              <form class="term-in" id="form" autocomplete="off">
+                <label class="sr" for="cmd">Type a command</label>
+                <span class="ps" id="ps">demo $</span>
+                <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="send" placeholder="loading minigit..." disabled>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <template id="yours-template">
+        <li class="beat" id="yours">
+          <h3>Your turn</h3>
+          <p>This is the same repository the story built. Type anything, or start with one of these.</p>
+          <p class="tries">
+            <button type="button" class="try" data-run="minigit log --oneline --all">minigit log --oneline --all</button>
+            <button type="button" class="try" data-run="minigit cat-file -p HEAD">minigit cat-file -p HEAD</button>
+            <button type="button" class="try" data-run="minigit branch">minigit branch</button>
+            <button type="button" class="try" data-run="help">help</button>
+          </p>
+          <p class="hint">Click any name, anywhere, to open the object it stands for.</p>
+        </li>
+      </template>
     </section>
 
-    <div class="stage">
-      <section class="term" aria-label="Terminal">
-        <div class="term-bar">
-          <span class="term-title">demo folder <span class="muted">(in memory, gone when you close the tab)</span></span>
-          <span class="term-tools">
-            <button class="chip" id="btn-clear" type="button">Clear</button>
-            <button class="chip" id="btn-reset" type="button">Start over</button>
-          </span>
-        </div>
-        <div class="term-body" id="term-body">
-          <div class="term-out" id="out" role="log" aria-live="polite" aria-relevant="additions"></div>
-          <form class="term-in" id="form" autocomplete="off">
-            <label class="sr" for="cmd">Type a command</label>
-            <span class="ps" id="ps">demo $</span>
-            <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="send" placeholder="loading minigit..." disabled>
-          </form>
-        </div>
-      </section>
-
-      <aside class="repo" aria-label="What the repository looks like now">
-        <div class="repo-head">
-          <h2>History</h2>
-          <span class="branch" id="branch" hidden></span>
-        </div>
-        <p class="note" id="merge-note" hidden></p>
-        <div id="graph" class="graph-wrap"></div>
-        <div class="repo-head second"><h2>Files</h2><span class="muted" id="store"></span></div>
-        <ul class="files" id="files"></ul>
-      </aside>
-    </div>
+    <section class="proof" id="proof" aria-labelledby="proof-title">
+      <h2 id="proof-title">How you know it works</h2>
+      <div class="bento">
+        <article class="tile big">
+          <p class="num">0</p>
+          <p class="what">differences from real Git in 1,295 comparisons of object ids, diffs and merges</p>
+          <details data-evidence="git"><summary>Show the recorded run</summary>
+            <p>The same content is built in minigit and in Git's SHA-256 mode, then compared: blob, tree and commit ids, unified diffs, merged trees and conflict files. <a href="https://github.com/Saatwik-V/minigit-c/blob/main/tests/py_vs_git.py">Read the test</a>.</p>
+            <pre tabindex="0"></pre></details>
+        </article>
+        <article class="tile wide">
+          <p class="num">73,933</p>
+          <p class="what">checks in one <code>make test</code>: 68,156 unit, 359 integration, 5,418 Python</p>
+          <details data-evidence="checks"><summary>Show the output</summary>
+            <p>Most unit checks come from seeded fuzzers. Recorded on Ubuntu 24.04, x86-64. macOS is tested by CI, not by hand.</p>
+            <pre tabindex="0"></pre></details>
+        </article>
+        <article class="tile">
+          <p class="num">16 of 16</p>
+          <p class="what">deliberately planted bugs caught by the tests</p>
+          <details data-evidence="mutants"><summary>List the bugs</summary><pre tabindex="0"></pre></details>
+        </article>
+        <article class="tile">
+          <p class="num">~5,000</p>
+          <p class="what">lines of C, no dependencies</p>
+          <ul class="srclinks">
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/object.c">Object store</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/merge.c">Three-way merge</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/src/diff.c">Myers diff</a></li>
+            <li><a href="https://github.com/Saatwik-V/minigit-c/blob/main/docs/04-design-decisions.md">Design decisions</a></li>
+          </ul>
+        </article>
+        <article class="tile limits">
+          <h3>What it does not do</h3>
+          <ul>
+            <li>Local only: no clone, fetch or push.</li>
+            <li>No packfiles, and no rename detection.</li>
+            <li>No rebase, stash or reset.</li>
+            <li>Git cannot open a <code>.minigit</code> folder: ids and bytes match, the on-disk layout does not.</li>
+            <li>In the browser there are no file permission bits or symlinks, and <code>fsync</code> does nothing.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
   </main>
 
-  <footer class="about" id="about">
-    <h2>What is running here</h2>
-    <div class="about-grid">
-      <p>The C source in <a href="https://github.com/Saatwik-V/minigit-c/tree/main/src"><code>src/</code></a> (about 5,000 lines, no dependencies) is compiled to WebAssembly with <code>zig cc</code>. The C code is not modified; a small compatibility file stands in for three system calls WebAssembly lacks.</p>
-      <p>Each command you run starts the program fresh, on an in-memory folder. Nothing is uploaded and nothing is saved; reload the page and it is gone.</p>
-      <p>Two differences from the native build: WebAssembly has no file permission bits or symlinks, and <code>fsync</code> does nothing because there is no disk. Everything else, including the SHA-256 object store and the three-way merge, is the real code.</p>
-    </div>
+  <footer class="about">
+    <p>This page runs the unmodified C sources in <a href="https://github.com/Saatwik-V/minigit-c/tree/main/src"><code>src/</code></a>, compiled to WebAssembly with <code>zig cc</code>, on a folder held in memory. Nothing is uploaded or saved.</p>
+    <p>Started as a PES University Operating Systems lab, then extended and tested by V Saatwik. <a href="https://github.com/Saatwik-V/minigit-c#credits">What the course provided</a>.</p>
   </footer>
 
   <script type="module" src="/src/main.js"></script>

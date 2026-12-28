@@ -12,6 +12,8 @@ export class Machine {
     this.module = module;
     this.root = new Directory(new Map());
     this.author = 'You <you@example.com>';
+    /** Extra environment for the next run; the page uses it to pin the commit clock so a replay gives the same ids. */
+    this.env = (args) => ({});
   }
 
   // ── file system helpers (plain JS over the same tree the program sees) ────────────────────────────────────────────
@@ -106,7 +108,7 @@ export class Machine {
     const sink = (stream) => new ConsoleStdout((bytes) => mixed.push({ stream, text: dec.decode(bytes, { stream: false }) }));
     const stdin = new OpenFile(new File(new Uint8Array(0)));
     const fds = [stdin, sink('out'), sink('err'), new PreopenDirectory('/', this.root.contents)];
-    const env = [`MG_CWD=${cwd}`, `PWD=${cwd}`, `MINIGIT_AUTHOR=${this.author}`, ...Object.entries(extraEnv).map(([k, v]) => `${k}=${v}`)];
+    const env = [`MG_CWD=${cwd}`, `PWD=${cwd}`, `MINIGIT_AUTHOR=${this.author}`, ...Object.entries({ ...this.env(args), ...extraEnv }).map(([k, v]) => `${k}=${v}`)];
     const wasi = new WASI(['minigit', ...args], env, fds, { debug: false });
     const instance = await WebAssembly.instantiate(this.module, { wasi_snapshot_preview1: wasi.wasiImport });
     let code;

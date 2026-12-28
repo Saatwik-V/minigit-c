@@ -26,14 +26,14 @@ suite that compares it against real Git.
 ## Try it in your browser
 
 **[minigit-demo.vercel.app](https://minigit-demo.vercel.app)** runs this program in your browser: the C sources in `src/`, unchanged,
-compiled to WebAssembly with `zig cc`, working on an in-memory folder. The front door names any text you type with the real code, so you can watch one changed letter change the whole SHA-256 name
-(`git hash-object` in SHA-256 mode gives the same names; `web/tests/probe.test.js` checks six texts against it). Below it an eight-step tour makes commits, branches, merges and
-resolves a conflict, and the history graph is drawn from the real `minigit log --parents` output as you go. Nothing is
+compiled to WebAssembly with `zig cc`, working on an in-memory folder. The first screen names any text you type with the real code, so you can watch one changed letter change the whole SHA-256 name
+(`git hash-object` in SHA-256 mode gives the same names; `web/tests/probe.test.js` checks six texts against it). Scrolling then runs an eight-step story that makes commits, branches, merges and
+resolves a conflict, with the history graph drawn from the real `minigit log --parents` output and every stored object open to inspection. Or type your own commands. Nothing is
 uploaded or saved.
 
-<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo: the headline Change one letter, get a different name, a text box holding hellp, and the 64-character name minigit computed for it with 56 characters changed from the name for hello"></a>
+<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo: the headline Everything is named by what is inside it, a text box holding hellp, and the 64-character name minigit computed for it with 59 characters changed from the name for hello"></a>
 
-<sub>The demo after changing `hello` to `hellp`: 56 of the 64 characters of the file's name differ. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
+<sub>The demo after changing `hello` to `hellp`: 59 of the 64 characters of the file's name differ. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
 
 ## Watch the walkthrough
 
