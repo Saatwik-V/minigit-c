@@ -60,9 +60,9 @@ export function parseStatus(text) {
 }
 
 const LANE_W = 26;
-const ROW_H = 58;
+const ROW_H = 46;
 const PAD_X = 20;
-const PAD_Y = 24;
+const PAD_Y = 20;
 
 /**
  * Give every commit a column ("lane") and work out the lines between commits. Newest commit first, as `log` prints them.

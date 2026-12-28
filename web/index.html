@@ -51,68 +51,77 @@
     </div>
   </section>
 
-  <main id="try">
-    <div class="try-head">
-      <h2>Now use the whole tool</h2>
-      <p>Eight short steps with the real commands: save a snapshot, branch, merge, cause a conflict and fix it. Or type your own in the terminal.</p>
-    </div>
-    <section class="tour" aria-labelledby="tour-title">
-      <div class="tour-head">
-        <p class="tour-count" id="tour-count"></p>
-        <h2 id="tour-title"></h2>
-        <p class="tour-why" id="tour-why"></p>
-      </div>
-      <pre class="tour-cmds" id="tour-cmds" aria-label="Commands for this step"></pre>
-      <div class="tour-actions">
-        <button class="btn primary" id="tour-run" type="button">Run these commands</button>
-        <div class="tour-nav">
-          <button class="btn quiet" id="tour-back" type="button">Back</button>
-          <button class="btn quiet" id="tour-next" type="button">Next</button>
+  <main>
+    <section class="story" id="story" aria-labelledby="story-title">
+      <h2 class="sr" id="story-title">The story, step by step</h2>
+
+      <div class="stage-wrap" id="stage-wrap">
+        <div class="stage" id="stage" data-tab="graph">
+          <div class="tabs" role="group" aria-label="What to show">
+            <button type="button" data-tab-button="graph" aria-pressed="true">Graph</button>
+            <button type="button" data-tab-button="term" aria-pressed="false">Terminal</button>
+            <button type="button" data-tab-button="files" aria-pressed="false">Files</button>
+          </div>
+
+          <div class="panel graph-panel">
+            <div class="panel-head"><h3>History</h3><span class="branch" id="branch" hidden></span></div>
+            <div id="graph" class="graph-wrap"></div>
+            <div class="conflict" id="conflict" hidden></div>
+            <div class="panel-head"><h3>Object store</h3><span class="muted" id="store-count"></span><span class="legend" aria-hidden="true"><span class="obj blob"><i></i>file</span><span class="obj tree"><i></i>folder</span><span class="obj commit"><i></i>commit</span></span></div>
+            <ul class="store" id="store" aria-label="Objects. Choose one to open it."></ul>
+            <div class="inspect" id="inspect" role="dialog" aria-labelledby="inspect-title" hidden>
+              <div class="inspect-head"><h3 id="inspect-title"></h3><button type="button" class="chip" id="inspect-close">Close</button></div>
+              <p class="inspect-cmd" id="inspect-cmd"></p>
+              <pre id="inspect-body"></pre>
+            </div>
+          </div>
+
+          <div class="panel files-panel"><h3>Files</h3><ul class="files" id="files"></ul></div>
+
+          <section class="panel term" aria-label="Terminal">
+            <div class="panel-head"><h3>Terminal</h3><span class="muted">in memory, gone when you close the tab</span>
+              <span class="term-tools"><button class="chip" id="btn-clear" type="button">Clear</button><button class="chip" id="btn-reset" type="button">Start over</button></span></div>
+            <div class="term-body" id="term-body">
+              <div class="term-out" id="out" role="log" aria-live="polite" aria-relevant="additions"></div>
+              <form class="term-in" id="form" autocomplete="off">
+                <label class="sr" for="cmd">Type a command</label>
+                <span class="ps" id="ps">demo $</span>
+                <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="send" placeholder="loading minigit..." disabled>
+              </form>
+            </div>
+          </section>
         </div>
       </div>
-      <ol class="tour-bar" id="tour-bar" aria-hidden="true"></ol>
+
+      <div class="column">
+        <noscript><p class="beat">This demo runs the program in your browser, so it needs JavaScript.</p></noscript>
+        <ol class="beats" id="beats"></ol>
+        <div class="dock" role="group" aria-label="Story controls">
+          <p class="paused" id="paused" hidden>You changed the repository, so the story is paused. <button type="button" class="chip" id="resume">Resume the story</button></p>
+          <div class="dock-row">
+            <button type="button" class="btn ghost" id="tour-back">Back</button>
+            <span id="dock-count">Start</span>
+            <button type="button" class="btn ghost" id="tour-run">Run again</button>
+            <button type="button" class="btn solid" id="tour-next">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <template id="yours-template">
+        <li class="beat" id="yours">
+          <h3>Your turn</h3>
+          <p>This is the same repository the story built. Type anything, or start with one of these.</p>
+          <p class="tries">
+            <button type="button" class="try" data-run="minigit log --oneline --all">minigit log --oneline --all</button>
+            <button type="button" class="try" data-run="minigit cat-file -p HEAD">minigit cat-file -p HEAD</button>
+            <button type="button" class="try" data-run="minigit branch">minigit branch</button>
+            <button type="button" class="try" data-run="help">help</button>
+          </p>
+          <p class="hint">Click any name, anywhere, to open the object it stands for.</p>
+        </li>
+      </template>
     </section>
-
-    <div class="stage">
-      <section class="term" aria-label="Terminal">
-        <div class="term-bar">
-          <span class="term-title">demo folder <span class="muted">(in memory, gone when you close the tab)</span></span>
-          <span class="term-tools">
-            <button class="chip" id="btn-clear" type="button">Clear</button>
-            <button class="chip" id="btn-reset" type="button">Start over</button>
-          </span>
-        </div>
-        <div class="term-body" id="term-body">
-          <div class="term-out" id="out" role="log" aria-live="polite" aria-relevant="additions"></div>
-          <form class="term-in" id="form" autocomplete="off">
-            <label class="sr" for="cmd">Type a command</label>
-            <span class="ps" id="ps">demo $</span>
-            <input id="cmd" name="cmd" type="text" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="send" placeholder="loading minigit..." disabled>
-          </form>
-        </div>
-      </section>
-
-      <aside class="repo" aria-label="What the repository looks like now">
-        <div class="repo-head">
-          <h2>History</h2>
-          <span class="branch" id="branch" hidden></span>
-        </div>
-        <p class="note" id="merge-note" hidden></p>
-        <div id="graph" class="graph-wrap"></div>
-        <div class="repo-head second"><h2>Files</h2><span class="muted" id="store"></span></div>
-        <ul class="files" id="files"></ul>
-      </aside>
-    </div>
   </main>
-
-  <footer class="about" id="about">
-    <h2>What is running here</h2>
-    <div class="about-grid">
-      <p>The C source in <a href="https://github.com/Saatwik-V/minigit-c/tree/main/src"><code>src/</code></a> (about 5,000 lines, no dependencies) is compiled to WebAssembly with <code>zig cc</code>. The C code is not modified; a small compatibility file stands in for three system calls WebAssembly lacks.</p>
-      <p>Each command you run starts the program fresh, on an in-memory folder. Nothing is uploaded and nothing is saved; reload the page and it is gone.</p>
-      <p>Two differences from the native build: WebAssembly has no file permission bits or symlinks, and <code>fsync</code> does nothing because there is no disk. Everything else, including the SHA-256 object store and the three-way merge, is the real code.</p>
-    </div>
-  </footer>
 
   <script type="module" src="/src/main.js"></script>
 </body>
