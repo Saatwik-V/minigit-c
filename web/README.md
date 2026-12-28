@@ -10,7 +10,8 @@ web/
   src/minigit.js        runs the wasm with an in-memory WASI file system (also used by the tests, in Node)
   src/shell.js          a tiny shell: echo, cat, ls, cd, mkdir, rm, mv, cp and minigit
   src/repo.js           parses `log --parents` and `status`, lays out the commit graph
-  src/main.js           the page: tour, terminal, history graph, file list
+  src/probe.js          the front-door box: the name minigit gives any text (add + ls-files -s on a scratch folder)
+  src/main.js           the page: front-door box, tour, terminal, history graph, file list
   tests/                node --test; includes a parity test against a real disk
 ```
 
@@ -20,7 +21,7 @@ web/
 cd web
 npm ci
 npm run dev        # http://localhost:5173
-npm test           # 13 tests: parsers, shell, the whole tour, and parity with a real disk
+npm test           # 17 tests: parsers, shell, the whole tour, parity with a real disk, and names checked against real Git
 npm run build      # static site in dist/
 ```
 

@@ -1,8 +1,8 @@
 // graph.js - draws the commit graph as SVG with HTML labels beside it.
 export const LANE_COLORS = [
-  ['#2b59ff', '#1a3bc0'],
+  ['#0f8a6e', '#0a6a54'],
   ['#d6336c', '#a3194a'],
-  ['#0f9d8a', '#0a6e60'],
+  ['#2f6fdb', '#1d4fa8'],
   ['#e08a00', '#8a5300'],
   ['#7c4dff', '#5530c9'],
 ];
