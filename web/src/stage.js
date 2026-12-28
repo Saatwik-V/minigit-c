@@ -208,6 +208,8 @@ export class Stage {
     const target = (ev) => (ev.target instanceof Element ? ev.target.closest('[data-obj]') : null);
     document.addEventListener('pointerover', (ev) => this.#light(target(ev)?.dataset.obj));
     document.addEventListener('focusin', (ev) => this.#light(target(ev)?.dataset.obj));
+    // a focused chip at the edge of the sideways-scrolling store (phones) is brought fully into view
+    $('store').addEventListener('focusin', (ev) => ev.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     document.addEventListener('click', (ev) => {
       const el = target(ev);
       if (el) this.open(el.dataset.obj, el.closest('#inspect') ? null : el);

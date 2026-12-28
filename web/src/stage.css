@@ -40,7 +40,6 @@
 .graph .edge { fill: none; stroke-width: 3; stroke-linecap: round; }
 .graph .node { stroke: var(--night); stroke-width: 3; }
 .graph g { cursor: pointer; }
-.graph .ring { fill: none; stroke: var(--night-text); stroke-width: 2; }
 .graph .row { position: absolute; right: 0; height: 44px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-width: 0; padding: 0 0.5rem; font: inherit; color: inherit; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 .graph .row:hover, .graph .row.lit { border-color: var(--night-line); background: var(--night-2); }
 .graph g.lit .node { stroke: #fff; }
@@ -108,11 +107,8 @@ button.hash.lit { background: #44305f; color: #fff; }
 .term-in input:focus { outline: none; border-bottom: 2px solid var(--verified); }
 .term-in input::placeholder { color: var(--night-dim); }
 
-/* ── phone and narrow: the stage is a window at the top, the story scrolls beneath it ── */
-@media (max-width: 860px) {
-  .story { display: block; padding: 0; }
-  .stage-wrap { position: sticky; top: var(--header); z-index: 9; }
-  .stage { height: 56svh; min-height: 19rem; border-radius: 0; border-bottom: 2px solid var(--changed-ink); }
+/* ── small screens: one panel of the stage at a time ── */
+@media (max-width: 860px), (max-height: 520px) {
   .tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--night-2); }
   .tabs button { font: inherit; font-size: 0.875rem; font-weight: 600; min-height: 2.6rem; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--night-dim); cursor: pointer; }
   .tabs button[aria-pressed="true"] { color: var(--night-text); border-bottom-color: var(--verified); }
@@ -125,6 +121,15 @@ button.hash.lit { background: #44305f; color: #fff; }
   .legend, .term .muted { display: none; }
   .store { flex-wrap: nowrap; overflow-x: auto; min-height: 2.1rem; }
   .store li { flex: none; }
+}
+
+/* ── phone and narrow: the stage is a window at the top, the story scrolls beneath it ── */
+@media (max-width: 860px) {
+  /* the text comes first in the page (so keyboard order runs left to right on wide screens); here the stage goes on top */
+  .story { display: flex; flex-direction: column; padding: 0; }
+  .stage-wrap { order: -1; }
+  .stage-wrap { position: sticky; top: var(--header); z-index: 9; align-self: stretch; }
+  .stage { height: 56svh; min-height: 19rem; border-radius: 0; border-bottom: 2px solid var(--changed-ink); }
   .column { padding: 0 1rem; }
   .beats { padding-top: 2rem; }
   .beat { min-height: 46svh; }
@@ -133,4 +138,17 @@ button.hash.lit { background: #44305f; color: #fff; }
   .dock .btn { min-height: 2.75rem; padding: 0.4rem 0.7rem; }
   #yours { min-height: 46svh; }
 }
+/* a phone on its side is wide but very short: side by side, or the stage would cover the story */
+@media (max-height: 520px) and (min-width: 600px) {
+  .story { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 1rem; padding: 0 1rem; }
+  .stage-wrap { order: 0; grid-column: 2; grid-row: 1; align-self: start; }
+  .column { grid-column: 1; grid-row: 1; padding: 0; }
+  .stage { height: calc(100svh - var(--header)); min-height: 0; border-bottom: 0; }
+  .dock { margin: 0; padding: 0.4rem 0; }
+  .dock-row { flex-wrap: wrap; }
+  .beat, #yours { min-height: 75svh; }
+  .beats { padding-top: 1rem; }
+}
 @media (prefers-reduced-motion: reduce) { .beat { transition: none; } }
+/* kept last so it wins over the column layout above: on a phone the reading window is short, so the suggestions wrap */
+@media (max-width: 860px) { .tries { flex-direction: row; flex-wrap: wrap; } .store { scroll-padding-inline: 0.5rem; } }

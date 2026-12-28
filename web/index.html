@@ -57,6 +57,20 @@
     <section class="story" id="story" aria-labelledby="story-title">
       <h2 class="sr" id="story-title">The story, step by step</h2>
 
+      <div class="column">
+        <noscript><p class="beat">This demo runs the program in your browser, so it needs JavaScript.</p></noscript>
+        <ol class="beats" id="beats"></ol>
+        <div class="dock" role="group" aria-label="Story controls">
+          <p class="paused" id="paused" hidden>You changed the repository, so the story is paused. <button type="button" class="chip" id="resume">Resume the story</button></p>
+          <div class="dock-row">
+            <button type="button" class="btn ghost" id="tour-back">Back</button>
+            <span id="dock-count">Start</span>
+            <button type="button" class="btn ghost" id="tour-run">Run again</button>
+            <button type="button" class="btn solid" id="tour-next">Next</button>
+          </div>
+        </div>
+      </div>
+
       <div class="stage-wrap" id="stage-wrap">
         <div class="stage" id="stage" data-tab="graph">
           <div class="tabs" role="group" aria-label="What to show">
@@ -95,20 +109,6 @@
         </div>
       </div>
 
-      <div class="column">
-        <noscript><p class="beat">This demo runs the program in your browser, so it needs JavaScript.</p></noscript>
-        <ol class="beats" id="beats"></ol>
-        <div class="dock" role="group" aria-label="Story controls">
-          <p class="paused" id="paused" hidden>You changed the repository, so the story is paused. <button type="button" class="chip" id="resume">Resume the story</button></p>
-          <div class="dock-row">
-            <button type="button" class="btn ghost" id="tour-back">Back</button>
-            <span id="dock-count">Start</span>
-            <button type="button" class="btn ghost" id="tour-run">Run again</button>
-            <button type="button" class="btn solid" id="tour-next">Next</button>
-          </div>
-        </div>
-      </div>
-
       <template id="yours-template">
         <li class="beat" id="yours">
           <h3>Your turn</h3>
@@ -132,19 +132,19 @@
           <p class="what">differences from real Git in 1,295 comparisons of object ids, diffs and merges</p>
           <details data-evidence="git"><summary>Show the recorded run</summary>
             <p>The same content is built in minigit and in Git's SHA-256 mode, then compared: blob, tree and commit ids, unified diffs, merged trees and conflict files. <a href="https://github.com/Saatwik-V/minigit-c/blob/main/tests/py_vs_git.py">Read the test</a>.</p>
-            <pre></pre></details>
+            <pre tabindex="0"></pre></details>
         </article>
         <article class="tile wide">
           <p class="num">73,933</p>
           <p class="what">checks in one <code>make test</code>: 68,156 unit, 359 integration, 5,418 Python</p>
           <details data-evidence="checks"><summary>Show the output</summary>
             <p>Most unit checks come from seeded fuzzers. Recorded on Ubuntu 24.04, x86-64. macOS is tested by CI, not by hand.</p>
-            <pre></pre></details>
+            <pre tabindex="0"></pre></details>
         </article>
         <article class="tile">
           <p class="num">16 of 16</p>
           <p class="what">deliberately planted bugs caught by the tests</p>
-          <details data-evidence="mutants"><summary>List the bugs</summary><pre></pre></details>
+          <details data-evidence="mutants"><summary>List the bugs</summary><pre tabindex="0"></pre></details>
         </article>
         <article class="tile">
           <p class="num">~5,000</p>

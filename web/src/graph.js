@@ -11,8 +11,7 @@ export function graphHtml(g) {
   if (!g.nodes.length) return '';
   const edges = g.edges.map((e) => `<path class="edge" data-from="${e.from}" pathLength="1" d="${e.d}" stroke="${colorOf(e.lane)}"/>`).join('');
   const nodes = g.nodes.map((n) => {
-    const ring = n.head ? `<circle class="ring" cx="${n.cx}" cy="${n.cy}" r="11"/>` : '';
-    return `<g data-id="${n.id}" data-obj="${n.id}">${ring}<circle class="node" cx="${n.cx}" cy="${n.cy}" r="7" fill="${colorOf(n.lane)}"/></g>`;
+    return `<g data-id="${n.id}" data-obj="${n.id}"><circle class="node" cx="${n.cx}" cy="${n.cy}" r="7" fill="${colorOf(n.lane)}"/></g>`;
   }).join('');
   const rows = g.nodes.map((n) => {
     const flags = [

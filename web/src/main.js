@@ -127,8 +127,11 @@ function buildBeats() {
 /** True on narrow screens, where the stage sits above the text instead of beside it. */
 const stacked = () => $('stage-wrap').getBoundingClientRect().width > window.innerWidth * 0.8;
 
-/** The top of the readable area: under the stage when stacked, otherwise under the header. */
-const readingTop = () => (stacked() ? $('stage-wrap').getBoundingClientRect().bottom : document.querySelector('.top').offsetHeight);
+/**
+ * The top of the readable area: under the header, plus the stage when stacked. Measured by height, not position, because
+ * before the stage has stuck it is still further down the page than where it will end up.
+ */
+const readingTop = () => document.querySelector('.top').offsetHeight + (stacked() ? $('stage-wrap').offsetHeight : 0);
 
 /** The height on screen at which a beat counts as "being read". */
 const readingLine = () => readingTop() + (window.innerHeight - readingTop()) * 0.45;
@@ -178,6 +181,23 @@ function wire() {
     showTab('term');
     scrollToBeat(TOUR.length);
     $('cmd').focus({ preventScroll: true });
+  });
+  // the dock and, on narrow screens, the stage stick over the text: never leave the focused control underneath them
+  const uncover = (el) => {
+    if (document.activeElement !== el) return;
+    const box = el.getBoundingClientRect();
+    const under = box.bottom - document.querySelector('.dock').getBoundingClientRect().top;
+    const over = readingTop() - box.top;
+    if (under > 0) window.scrollBy({ top: under + 16, behavior: 'instant' });
+    else if (over > 0) window.scrollBy({ top: -over - 16, behavior: 'instant' });
+  };
+  document.querySelector('.column').addEventListener('focusin', (ev) => {
+    const el = ev.target;
+    if (el.closest('.dock') || !el.matches(':focus-visible')) return;
+    uncover(el);
+    // the browser may still be scrolling the control into view: check again once it has stopped
+    const asked = performance.now();
+    addEventListener('scrollend', () => { if (performance.now() - asked < 1500) uncover(el); }, { once: true });
   });
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onScroll);
