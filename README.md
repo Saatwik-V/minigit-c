@@ -26,13 +26,14 @@ suite that compares it against real Git.
 ## Try it in your browser
 
 **[minigit-demo.vercel.app](https://minigit-demo.vercel.app)** runs this program in your browser: the C sources in `src/`, unchanged,
-compiled to WebAssembly with `zig cc`, working on an in-memory folder. An eight-step tour makes commits, branches, merges and
+compiled to WebAssembly with `zig cc`, working on an in-memory folder. The front door names any text you type with the real code, so you can watch one changed letter change the whole SHA-256 name
+(`git hash-object` in SHA-256 mode gives the same names; `web/tests/probe.test.js` checks six texts against it). Below it an eight-step tour makes commits, branches, merges and
 resolves a conflict, and the history graph is drawn from the real `minigit log --parents` output as you go. Nothing is
 uploaded or saved.
 
-<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo at the merge-conflict step: a terminal on the left, a commit graph with two branches and a conflicted file on the right"></a>
+<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo: the headline Change one letter, get a different name, a text box holding hellp, and the 64-character name minigit computed for it with 56 characters changed from the name for hello"></a>
 
-<sub>The demo at the merge-conflict step. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
+<sub>The demo after changing `hello` to `hellp`: 56 of the 64 characters of the file's name differ. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
 
 ## Watch the walkthrough
 

@@ -1,11 +1,13 @@
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/jetbrains-mono';
+import '@fontsource-variable/fraunces';
 import './style.css';
 import { Machine, loadModule } from './minigit.js';
 import { Shell } from './shell.js';
 import { TOUR } from './tour.js';
 import { parseLog, parseStatus, layoutGraph } from './repo.js';
 import { graphHtml, esc } from './graph.js';
+import { Probe, diffIds } from './probe.js';
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -220,6 +222,42 @@ async function runStep() {
   if (step === at && at < TOUR.length - 1) $('tour-next').focus();
 }
 
+// ── hero: the name minigit gives the text ───────────────────────────────────────────────────────────────────────────────
+let probe;
+let probeSeq = 0;
+let shownId = null;
+function drawHash(id, changed) {
+  const rows = [];
+  for (let r = 0; r < 4; r++) {
+    let html = '';
+    for (let i = r * 16; i < r * 16 + 16; i++) html += `<span class="nh-c${changed && changed[i] ? ' chg' : ''}">${id[i]}</span>`;
+    rows.push(`<span class="nh-row">${html}</span>`);
+  }
+  $('hash').innerHTML = rows.join('');
+  $('hash').setAttribute('aria-label', `SHA-256 name ${id}`);
+}
+async function nameText() {
+  const text = $('probe').value;
+  const seq = ++probeSeq;
+  const bytes = new TextEncoder().encode(text).length;
+  $('probe-size').textContent = `${bytes} byte${bytes === 1 ? '' : 's'}`;
+  let id;
+  try { id = await probe.name(text); }
+  catch (e) { if (seq === probeSeq) $('hash-delta').textContent = 'minigit could not name that: ' + (e && e.message ? e.message : e); return; }
+  if (seq !== probeSeq) return;
+  const { changed, count } = diffIds(shownId, id);
+  drawHash(id, shownId ? changed : null);
+  $('hash-delta').innerHTML = !shownId ? 'Type anything. One character is enough.'
+    : count === 0 ? 'Same text, same name.' : `<b>${count} of 64</b> characters changed.`;
+  shownId = id;
+}
+function startProbe() {
+  probe = new Probe(module);
+  $('probe').disabled = false;
+  nameText();
+  $('probe').addEventListener('input', nameText);
+}
+
 // ── start / reset ────────────────────────────────────────────────────────────────────────────────────────────────────
 function newMachine() {
   machine = new Machine(module);
@@ -256,7 +294,7 @@ async function boot() {
   printSys('This is the real minigit, compiled from C to WebAssembly. Press "Run these commands" above, or type your own. "help" lists what works.');
   await runLine('minigit --version');
   syncButtons();
-  if (!matchMedia('(pointer: coarse)').matches) input.focus();
+  startProbe();
 }
 
 // ── input handling ───────────────────────────────────────────────────────────────────────────────────────────────────
