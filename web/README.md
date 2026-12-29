@@ -10,15 +10,12 @@ web/
   src/minigit.js        runs the wasm with an in-memory WASI file system (also used by the tests, in Node)
   src/shell.js          a tiny shell: echo, cat, ls, cd, mkdir, rm, mv, cp and minigit
   src/repo.js           parses `log --parents` and `status`, lays out the commit graph
-  src/probe.js          the name minigit gives any text (add + ls-files -s on a scratch folder)
-  src/hero.js           the first screen
-  src/story.js          which tour steps should have run for what is on screen (pure, tested)
-  src/tour.js           the eight steps: real commands
-  src/stage.js          history graph, object store, files, conflict view and object inspector
-  src/graph.js          the graph as SVG plus labels
+  src/lab.js            helpers that drive the real program for each section: save a note, read its objects, copy a machine, Git's name formula
+  src/labs/             one file per section: save, inside, branch, breakit, play (terminal), verify (proof)
+  src/ui/               the shared chrome (tabs, pager, guided tour), the canvas dust and the 64-cell fingerprint
+  src/graph.js          the commit graph as SVG plus labels
   src/terminal.js       the terminal
   src/objects.js        reading the object store, the commit clock, the one-bit tamper (pure, tested)
-  src/motion.js         the character roll and the spring
   src/proof.js          loads the recorded test output behind each number
   src/evidence/         copies of ../docs/results/ (a test keeps them identical)
   src/main.js           wires the above together
@@ -34,7 +31,7 @@ When `docs/results/test-run.txt` or `mutation-check.txt` changes, copy it into `
 cd web
 npm ci
 npm run dev        # http://localhost:5173
-npm test           # parsers, shell, story logic, the whole tour, parity with a real disk, names checked against real Git, page numbers
+npm test           # parsers, shell, the lab helpers (save, branch conflict, fsck on a damaged copy), parity with a real disk, names checked against real Git, page numbers
 npm run build      # static site in dist/
 ```
 

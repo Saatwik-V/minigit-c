@@ -26,14 +26,27 @@ suite that compares it against real Git.
 ## Try it in your browser
 
 **[minigit-demo.vercel.app](https://minigit-demo.vercel.app)** runs this program in your browser: the C sources in `src/`, unchanged,
-compiled to WebAssembly with `zig cc`, working on an in-memory folder. The first screen names any text you type with the real code, so you can watch one changed letter change the whole SHA-256 name
-(`git hash-object` in SHA-256 mode gives the same names; `web/tests/probe.test.js` checks six texts against it). Scrolling then runs an eight-step story that makes commits, branches, merges and
-resolves a conflict, with the history graph drawn from the real `minigit log --parents` output and every stored object open to inspection. Or type your own commands. Nothing is
-uploaded or saved.
+compiled to WebAssembly with `zig cc`, working on an in-memory folder. It is six short hands-on sections, one idea each:
 
-<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo: the headline Everything is named by what is inside it, a text box holding hellp, and the 64-character name minigit computed for it with 59 characters changed from the name for hello"></a>
+| Section | What you do | What runs |
+|---|---|---|
+| Save | Write a note and save it; change one letter and watch about three quarters of the 64-character name change | `init`, `add`, `commit` |
+| Inside | Open the commit, the folder and the files your save is made of | `cat-file -p` |
+| Branch | Branch, change the same line on both sides, merge, and settle the conflict yourself | `checkout -b`, `merge`, `log --parents` |
+| Break it | Click any byte of a stored file to flip a bit, or delete it, then ask minigit to check | `fsck` |
+| Terminal | Type your own commands in an empty folder | everything |
+| Proof | Type any text: minigit's name for it is compared with Git's formula computed in your browser; the test numbers open to the recorded output | `add`, `ls-files -s` |
 
-<sub>The demo after changing `hello` to `hellp`: 59 of the 64 characters of the file's name differ. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
+Nothing is uploaded or saved. A "Guide me" tour walks through the page, and the arrow keys move between sections.
+(`git hash-object` in SHA-256 mode gives the same names; `web/tests/lab.test.js` checks this against real Git when it is installed.)
+
+<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-demo.webp" width="100%" alt="The minigit browser demo: the headline Git, rebuilt in C, a note saved as Buy oat milk, and the 64-cell colour fingerprint of its name with 62 of 64 characters changed after adding one letter"></a>
+
+<sub>The first section after changing `Buy oat milk` to `Buy oat milkk`: 62 of the 64 characters of the name differ. Two differences from the native build: WebAssembly has no file permission bits or symlinks, and `fsync` does nothing because there is no disk. How it is built and tested: [web/README.md](web/README.md).</sub>
+
+<a href="https://minigit-demo.vercel.app"><img src="docs/assets/web-stages.webp" width="100%" alt="Four sections of the demo: the objects in a save, a merge conflict being settled, a damaged object found by fsck, and the proof section with the test numbers"></a>
+
+<sub>Inside, Branch, Break it and Proof.</sub>
 
 ## Watch the walkthrough
 
@@ -43,9 +56,9 @@ https://github.com/user-attachments/assets/16d0b423-8ce2-44bd-8ee0-52bf3b2acae8
 
 ### The browser demo
 
-https://github.com/user-attachments/assets/4c6a6116-dc25-4c93-ac8c-918824895081
+https://github.com/user-attachments/assets/452716a5-629f-4020-8742-3ec8c34a8e9d
 
-<sub>About 62 seconds, no sound, a screen recording of the live page: one changed letter changes the name, then the scrolling eight-step story (commit, branch, merge, conflict, fsck) and the proof section.</sub>
+<sub>About 56 seconds, no sound, a screen recording of the live page: save a note and change one letter, open the stored objects, merge and settle a conflict, damage a file and let `fsck` find it, then the terminal and the proof section.</sub>
 
 ## What it can do
 
