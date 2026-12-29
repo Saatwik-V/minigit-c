@@ -34,7 +34,7 @@ compiled to WebAssembly with `zig cc`, working on an in-memory folder. It is six
 | Inside | Open the commit, the folder and the files your save is made of | `cat-file -p` |
 | Branch | Branch, change the same line on both sides, merge, and settle the conflict yourself | `checkout -b`, `merge`, `log --parents` |
 | Break it | Click any byte of a stored file to flip a bit, or delete it, then ask minigit to check | `fsck` |
-| Terminal | Type your own commands in an empty folder | everything |
+| Terminal | A real shell in an empty folder: pipes, redirects, `$(...)`, history with `!!`, `grep`, `diff` and the real `minigit` | everything |
 | Proof | Type any text: minigit's name for it is compared with Git's formula computed in your browser; the test numbers open to the recorded output | `add`, `ls-files -s` |
 
 Nothing is uploaded or saved. A "Guide me" tour walks through the page, and the arrow keys move between sections.

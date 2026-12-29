@@ -1,7 +1,7 @@
 // shell.js - a very small shell for the demo: enough to make files and run `minigit`. Pure logic over a Machine, no DOM.
 const HOME = '/demo';
 
-export const COMMANDS = ['minigit', 'git', 'ls', 'cat', 'echo', 'printf', 'pwd', 'cd', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'sort', 'uniq', 'find', 'tree', 'history', 'export', 'env', 'which', 'whoami', 'date', 'clear', 'help', 'reset'];
+export const COMMANDS = ['minigit', 'git', 'ls', 'cat', 'echo', 'printf', 'pwd', 'cd', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'tee', 'diff', 'xargs', 'sort', 'uniq', 'find', 'tree', 'history', 'export', 'env', 'which', 'whoami', 'date', 'clear', 'help', 'reset'];
 export const SUBCOMMANDS = ['init', 'add', 'status', 'commit', 'log', 'diff', 'branch', 'checkout', 'merge', 'tag', 'cat-file', 'fsck', 'gc', 'ls-files', 'rev-parse', 'help'];
 
 /** Split a command line into words and operators. Understands '...', "..." and backslash, and (when `expand` is true) leaves $NAME, ${NAME} and $? as markers for Shell.fill. */
@@ -40,7 +40,15 @@ export function tokenize(line, expand = null) {
     else if (c === ';') { push(); tokens.push({ t: 'op', v: ';' }); }
     else if (c === '|' && line[i + 1] === '|') { push(); tokens.push({ t: 'op', v: '||' }); i++; }
     else if (c === '|') { push(); tokens.push({ t: 'op', v: '|' }); }
-    else if (c === '>') { push(); if (line[i + 1] === '>') { tokens.push({ t: 'op', v: '>>' }); i++; } else tokens.push({ t: 'op', v: '>' }); }
+    else if (c === '>') {
+      const err = cur === '2' && !quoted;
+      if (err) cur = null; else push();
+      if (err && line.slice(i + 1, i + 3) === '&1') { tokens.push({ t: 'op', v: '2>&1' }); i += 2; }
+      else if (line[i + 1] === '>') { tokens.push({ t: 'op', v: err ? '2>>' : '>>' }); i++; }
+      else tokens.push({ t: 'op', v: err ? '2>' : '>' });
+    }
+    else if (c === '<') { push(); tokens.push({ t: 'op', v: '<' }); }
+    else if (c === '&') { push(); }   // a lone & would run the command in the background; there is nothing to wait for here
     else cur = (cur ?? '') + c;
   }
   push();
@@ -75,6 +83,7 @@ export class Shell {
     this.cwd = HOME;
     this.vars = { HOME, USER: 'you', SHELL: '/bin/sh' };
     this.status = 0;
+    this.subs = [];
     /** The page sets this to give `history` the lines that were typed. */
     this.historyList = () => [];
   }
@@ -104,8 +113,41 @@ export class Shell {
     return hits.length ? hits : [word];
   }
 
+  /** Run $(...) and `...` first and leave a marker where each result goes. Inside double quotes the result keeps its newlines. */
+  async substitute(line) {
+    let out = '';
+    let sq = false; let dq = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '\\' && !sq) { out += c + (line[i + 1] ?? ''); i++; continue; }
+      if (c === "'" && !dq) { sq = !sq; out += c; continue; }
+      if (c === '"' && !sq) { dq = !dq; out += c; continue; }
+      let inner = null; let end = i;
+      if (!sq && c === '$' && line[i + 1] === '(') {
+        let depth = 1; let j = i + 2;
+        while (j < line.length && depth) { if (line[j] === '(') depth++; else if (line[j] === ')') depth--; j++; }
+        if (depth) throw new Error('unterminated $(');
+        inner = line.slice(i + 2, j - 1); end = j - 1;
+      } else if (!sq && c === '`') {
+        const j = line.indexOf('`', i + 1);
+        if (j === -1) throw new Error('unterminated `');
+        inner = line.slice(i + 1, j); end = j;
+      }
+      if (inner === null) { out += c; continue; }
+      const r = await this.exec(inner);
+      let text = r.chunks.filter((x) => x.stream === 'out').map((x) => x.text).join('').replace(/\n+$/, '');
+      const errText = r.chunks.filter((x) => x.stream === 'err').map((x) => x.text).join('');
+      if (errText) this.pendingErr = (this.pendingErr || '') + errText;
+      if (!dq) text = text.replace(/\s+/g, ' ');
+      this.subs.push(text);
+      out += `\u0003${this.subs.length - 1}\u0004`;
+      i = end;
+    }
+    return out;
+  }
+
   /** Replace the variable markers in one word with their values. */
-  fill(word) { return word.replace(/\u0001([^\u0002]*)\u0002/g, (_, n) => this.expand(n)); }
+  fill(word) { return word.replace(/\u0001([^\u0002]*)\u0002/g, (_, n) => this.expand(n)).replace(/\u0003(\d+)\u0004/g, (_, i) => this.subs[+i]); }
 
   /** What $NAME means in this shell. */
   expand(name) {
@@ -123,16 +165,19 @@ export class Shell {
     const result = { chunks: [], ranMinigit: false };
     const say = (stream, text) => { if (text) result.chunks.push({ stream, text }); };
     let tokens;
-    try { tokens = tokenize(line, true); } catch (e) { say('err', `sh: ${e.message}\n`); this.status = 2; return result; }
+    try { this.pendingErr = ''; line = await this.substitute(line); if (this.pendingErr) say('err', this.pendingErr); tokens = tokenize(line, true); } catch (e) { say('err', `sh: ${e.message}\n`); this.status = 2; return result; }
 
     // split into command lists on && || ;
     const groups = [];
     let cur = [];
     let join = ';';
     for (const t of tokens) {
-      if (t.t === 'op' && (t.v === '&&' || t.v === ';' || t.v === '||')) { groups.push({ words: cur, join }); cur = []; join = t.v; }
-      else cur.push(t);
+      if (t.t === 'op' && (t.v === '&&' || t.v === ';' || t.v === '||')) {
+        if (!cur.length && t.v !== ';') { say('err', `sh: syntax error near '${t.v}'\n`); this.status = 2; result.code = 2; return result; }
+        groups.push({ words: cur, join }); cur = []; join = t.v;
+      } else cur.push(t);
     }
+    if (!cur.length && join !== ';') { say('err', `sh: syntax error: nothing after '${join}'\n`); this.status = 2; result.code = 2; return result; }
     groups.push({ words: cur, join });
 
     let code = 0;
@@ -148,41 +193,68 @@ export class Shell {
         const last = si === stages.length - 1;
         const st = stages[si];
         if (!st.length) { say('err', "sh: syntax error near '|'\n"); code = 2; break; }
-        // peel off a redirection
-        let redirect = null;
-        const ops = st.findIndex((t) => t.t === 'op');
-        let words = st;
-        if (ops !== -1) {
-          const op = st[ops];
-          const target = st[ops + 1];
-          if (!target || target.t !== 'word' || st.length > ops + 2) { say('err', `sh: syntax error near '${op.v}'\n`); code = 2; break; }
+        // redirections:  < FILE   > FILE   >> FILE   2> FILE   2>> FILE   2>&1
+        const redir = { in: null, out: null, err: null };
+        const words = [];
+        let badOp = null;
+        for (let k = 0; k < st.length; k++) {
+          const t = st[k];
+          if (t.t !== 'op') { words.push(t); continue; }
+          if (t.v === '2>&1') { redir.err = { merge: true }; continue; }
+          const target = st[k + 1];
+          if (!target || target.t !== 'word') { badOp = t.v; break; }
+          k++;
           const tv = this.fill(target.v);
-          redirect = { mode: op.v, path: tv === '/dev/null' ? null : resolvePath(this.cwd, tv) };
-          words = st.slice(0, ops);
+          const path = tv === '/dev/null' ? null : resolvePath(this.cwd, tv);
+          if (t.v === '<') redir.in = { path: resolvePath(this.cwd, tv), raw: tv };
+          else if (t.v === '>' || t.v === '>>') redir.out = { mode: t.v, path };
+          else redir.err = { mode: t.v === '2>>' ? '>>' : '>', path };
+        }
+        if (badOp) { say('err', `sh: syntax error near '${badOp}'\n`); code = 2; break; }
+        if (redir.in) {
+          const text = this.machine.readText(redir.in.path);
+          if (text === null) { say('err', `sh: ${redir.in.raw}: No such file or directory\n`); code = 1; this.status = 1; continue; }
+          stdin = text;
         }
         const args = [];
         for (const w of words) {
-          if (w.t !== 'word') continue;
           const v = this.fill(w.v);
           if (w.quoted) args.push(v); else args.push(...this.glob(v, this.cwd));
         }
-        // NAME=value on its own sets a variable
-        if (args.length && /^[A-Za-z_]\w*=/.test(args[0]) && !words[0].quoted) {
-          for (const a of args) { const m = /^([A-Za-z_]\w*)=(.*)$/s.exec(a); if (m) this.vars[m[1]] = m[2]; }
-          code = 0; stdin = ''; continue;
+        // NAME=value before a command sets it for that command only; on its own it sets it for the session
+        const pre = {};
+        while (args.length && /^[A-Za-z_]\w*=/.test(args[0]) && !words[Object.keys(pre).length]?.quoted) {
+          const mm = /^([A-Za-z_]\w*)=(.*)$/s.exec(args.shift());
+          pre[mm[1]] = mm[2];
         }
+        if (!args.length) {
+          Object.assign(this.vars, pre);
+          if (redir.out && redir.out.path) this.machine.writeFile(redir.out.path, '', { append: redir.out.mode === '>>' });
+          code = 0; this.status = 0; stdin = ''; continue;
+        }
+        const saved = {};
+        for (const k of Object.keys(pre)) { saved[k] = this.vars[k]; this.vars[k] = pre[k]; }
         let name = args.shift();
         if (name === 'sudo' && args.length) name = args.shift();
-        const r = await this.run(name, args, result, stdin);
+        let r;
+        try { r = await this.run(name, args, result, stdin); }
+        finally { for (const k of Object.keys(pre)) { if (saved[k] === undefined) delete this.vars[k]; else this.vars[k] = saved[k]; } }
         code = r.code;
         this.status = code;
-        const toText = (stream) => (r.chunks ? r.chunks.filter((c) => c.stream === stream).map((c) => c.text).join('') : r[stream === 'out' ? 'out' : 'err']);
+        const noRedir = !redir.out && !redir.err;
         if (r.chunks && r.chunks.some((c) => c.stream === 'note')) for (const c of r.chunks) if (c.stream === 'note') say('note', c.text);
-        if (last && !redirect && r.chunks) { for (const c of r.chunks) if (c.stream !== 'note') result.chunks.push(c); continue; }
-        const o = toText('out'); const e = toText('err');
+        if (last && noRedir && r.chunks) { for (const c of r.chunks) if (c.stream !== 'note') result.chunks.push(c); continue; }
+        const real = r.chunks ? r.chunks.filter((c) => c.stream !== 'note') : [{ stream: 'out', text: r.out }, { stream: 'err', text: r.err }];
+        let o = real.filter((c) => c.stream === 'out').map((c) => c.text).join('');
+        let e = real.filter((c) => c.stream === 'err').map((c) => c.text).join('');
+        if (redir.err?.merge) { o = real.map((c) => c.text).join(''); e = ''; }
+        else if (redir.err) {
+          if (redir.err.path && !this.machine.writeFile(redir.err.path, e, { append: redir.err.mode === '>>' })) say('err', `sh: cannot write ${redir.err.path}\n`);
+          e = '';
+        }
         say('err', e);
-        if (redirect) {
-          if (redirect.path && !this.machine.writeFile(redirect.path, o, { append: redirect.mode === '>>' })) { say('err', `sh: cannot write ${redirect.path}\n`); code = 1; }
+        if (redir.out) {
+          if (redir.out.path && !this.machine.writeFile(redir.out.path, o, { append: redir.out.mode === '>>' })) { say('err', `sh: cannot write ${redir.out.path}\n`); code = 1; }
           stdin = '';
         } else if (last) say('out', o);
         else stdin = o;
@@ -204,7 +276,7 @@ export class Shell {
         result.ranMinigit = true;
         // keep the real order of stdout and stderr lines
         const chunks = r.mixed.map((c) => ({ stream: c.stream, text: c.text }));
-        if (name === 'git' && !this.gitNoted) { this.gitNoted = true; chunks.unshift({ stream: 'note', text: 'This page has minigit, not Git, so a git command runs the matching minigit command.' }); }
+        if (name === 'git' && !this.gitNoted) { this.gitNoted = true; chunks.unshift({ stream: 'note', text: 'This page has minigit, not Git, so a git command runs the matching minigit command.\n' }); }
         return { code: r.code, out: '', err: '', chunks };
       }
       case 'pwd': return out(this.cwd + '\n');
@@ -223,7 +295,7 @@ export class Shell {
       }
       case 'cat': {
         const number = args.includes('-n');
-        const files = args.filter((a) => a !== '-n' && a !== '-');
+        const files = args.filter((a) => a !== '-n' && a !== '-' && a !== '-A' && a !== '-b' && a !== '-s');
         if (!files.length && stdin !== null) return out(number ? numbered(stdin) : stdin);
         if (!files.length) return fail('cat: give it a file name\n');
         let o = ''; let e = ''; let code = 0;
@@ -362,12 +434,49 @@ export class Shell {
         }
         return { code, out: o, err: e };
       }
+      case 'tee': {
+        const append = args.includes('-a');
+        const files = args.filter((a) => !a.startsWith('-'));
+        if (stdin === null) return fail('tee: nothing to copy; use it after a pipe, like  ls | tee list.txt\n');
+        for (const f of files) m.writeFile(abs(f), stdin, { append });
+        return out(stdin);
+      }
+      case 'diff': {
+        const [a, b] = args.filter((x) => !x.startsWith('-'));
+        if (!a || !b) return fail('diff: usage: diff FILE1 FILE2\n', 2);
+        const ta = m.readText(abs(a)); const tb = m.readText(abs(b));
+        if (ta === null) return fail(`diff: ${a}: No such file or directory\n`, 2);
+        if (tb === null) return fail(`diff: ${b}: No such file or directory\n`, 2);
+        if (ta === tb) return out('');
+        const la = ta.split('\n'); const lb = tb.split('\n');
+        if (la.at(-1) === '') la.pop();
+        if (lb.at(-1) === '') lb.pop();
+        const n = la.length; const k = lb.length;
+        const dp = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+        for (let i = n - 1; i >= 0; i--) for (let j = k - 1; j >= 0; j--) dp[i][j] = la[i] === lb[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        let i = 0; let j = 0; let o = '';
+        while (i < n || j < k) {
+          if (i < n && j < k && la[i] === lb[j]) { i++; j++; }
+          else if (i < n && (j === k || dp[i + 1][j] >= dp[i][j + 1])) o += `< ${la[i++]}\n`;
+          else o += `> ${lb[j++]}\n`;
+        }
+        return { code: 1, out: o, err: '' };
+      }
+      case 'xargs': {
+        if (stdin === null) return fail('xargs: use it after a pipe, like  ls | xargs cat\n');
+        const items = stdin.split(/\s+/).filter(Boolean);
+        if (!args.length) return out(items.join(' ') + '\n');
+        const r = await this.exec([...args, ...items.map((x) => (/^[\w./-]+$/.test(x) ? x : JSON.stringify(x)))].join(' '));
+        const o = r.chunks.filter((c) => c.stream === 'out').map((c) => c.text).join('');
+        const e = r.chunks.filter((c) => c.stream === 'err').map((c) => c.text).join('');
+        return { code: r.code, out: o, err: e };
+      }
       case 'wc': {
-        const flags = args.filter((a) => /^-[lwc]+$/.test(a)).join('');
-        const files = args.filter((a) => !/^-[lwc]+$/.test(a));
+        const flags = args.filter((a) => /^-[lwcm]+$/.test(a)).join('');
+        const files = args.filter((a) => !/^-[lwcm]+$/.test(a));
         const count = (t) => [t.split('\n').length - (t.endsWith('\n') || t === '' ? 1 : 0), (t.match(/\S+/g) || []).length, new TextEncoder().encode(t).length];
         const fmt = (c, label) => {
-          const want = flags ? [flags.includes('l'), flags.includes('w'), flags.includes('c')] : [true, true, true];
+          const want = flags ? [flags.includes('l'), flags.includes('w'), flags.includes('c') || flags.includes('m')] : [true, true, true];
           return c.filter((_, i) => want[i]).map((x) => String(x).padStart(want.filter(Boolean).length > 1 ? 7 : 0)).join(' ') + (label ? ' ' + label : '') + '\n';
         };
         if (!files.length) return stdin === null ? fail('wc: give it a file name\n') : out(fmt(count(stdin), ''));
