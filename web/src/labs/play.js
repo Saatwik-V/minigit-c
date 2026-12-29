@@ -15,8 +15,10 @@ const CHIPS = [
   ['status', 'minigit status'],
   ['log', 'minigit log --oneline --all'],
   ['new branch', 'minigit checkout -b idea'],
+  ['pipe the log', 'minigit log --oneline | head -n 3'],
   ['check', 'minigit fsck'],
-  ['help', 'minigit help'],
+  ['history', 'history'],
+  ['help', 'help'],
 ];
 
 export function initPlay(app) {
@@ -27,6 +29,7 @@ export function initPlay(app) {
   function fresh() {
     machine = makeMachine(app.module, 'ticking');
     shell = new Shell(machine);
+    shell.historyList = () => terminal.history;
     terminal.clear();
     terminal.history.length = 0;
     terminal.histPos = 0;

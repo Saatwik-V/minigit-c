@@ -1,15 +1,22 @@
 // shell.js - a very small shell for the demo: enough to make files and run `minigit`. Pure logic over a Machine, no DOM.
 const HOME = '/demo';
 
-export const COMMANDS = ['minigit', 'ls', 'cat', 'echo', 'printf', 'pwd', 'cd', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'clear', 'help', 'reset'];
+export const COMMANDS = ['minigit', 'git', 'ls', 'cat', 'echo', 'printf', 'pwd', 'cd', 'mkdir', 'touch', 'rm', 'mv', 'cp', 'grep', 'head', 'tail', 'wc', 'sort', 'uniq', 'find', 'tree', 'history', 'export', 'env', 'which', 'whoami', 'date', 'clear', 'help', 'reset'];
 export const SUBCOMMANDS = ['init', 'add', 'status', 'commit', 'log', 'diff', 'branch', 'checkout', 'merge', 'tag', 'cat-file', 'fsck', 'gc', 'ls-files', 'rev-parse', 'help'];
 
-/** Split a command line into words and operators. Understands '...', "..." and backslash. */
-export function tokenize(line) {
+/** Split a command line into words and operators. Understands '...', "..." and backslash, and (when `expand` is true) leaves $NAME, ${NAME} and $? as markers for Shell.fill. */
+export function tokenize(line, expand = null) {
   const tokens = [];
   let cur = null;
   let quoted = false;
   const push = () => { if (cur !== null) { tokens.push({ t: 'word', v: cur, quoted }); cur = null; quoted = false; } };
+  const variable = (i) => {
+    // returns [text, nextIndex] for a $ at line[i]
+    const m = /^\$(?:\{(\w+)\}|(\w+)|(\?))/.exec(line.slice(i));
+    if (!expand || !m) return ['$', i + 1];
+    // left as a marker: the value is looked up when the command runs, so  false; echo $?  sees the right status
+    return [`\u0001${m[1] || m[2] || m[3]}\u0002`, i + m[0].length];
+  };
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
     if (c === "'") {
@@ -19,14 +26,19 @@ export function tokenize(line) {
     } else if (c === '"') {
       let j = i + 1; let s = '';
       while (j < line.length && line[j] !== '"') {
-        if (line[j] === '\\' && j + 1 < line.length && '"\\$`'.includes(line[j + 1])) { s += line[j + 1]; j += 2; } else s += line[j++];
+        if (line[j] === '\\' && j + 1 < line.length && '"\\$`'.includes(line[j + 1])) { s += line[j + 1]; j += 2; }
+        else if (line[j] === '$') { const [t, n] = variable(j); s += t; j = n; }
+        else s += line[j++];
       }
       if (j >= line.length) throw new Error('unterminated quote');
       cur = (cur ?? '') + s; quoted = true; i = j;
     } else if (c === '\\' && i + 1 < line.length) { cur = (cur ?? '') + line[++i]; }
+    else if (c === '$') { const [t, n] = variable(i); cur = (cur ?? '') + t; i = n - 1; }
+    else if (c === '#' && cur === null) break;
     else if (c === ' ' || c === '\t') push();
     else if (c === '&' && line[i + 1] === '&') { push(); tokens.push({ t: 'op', v: '&&' }); i++; }
     else if (c === ';') { push(); tokens.push({ t: 'op', v: ';' }); }
+    else if (c === '|' && line[i + 1] === '|') { push(); tokens.push({ t: 'op', v: '||' }); i++; }
     else if (c === '|') { push(); tokens.push({ t: 'op', v: '|' }); }
     else if (c === '>') { push(); if (line[i + 1] === '>') { tokens.push({ t: 'op', v: '>>' }); i++; } else tokens.push({ t: 'op', v: '>' }); }
     else cur = (cur ?? '') + c;
@@ -47,6 +59,11 @@ export function resolvePath(cwd, p) {
   return '/' + out.join('/');
 }
 
+function numbered(text) {
+  const ls = text.split('\n'); const trailing = ls[ls.length - 1] === ''; if (trailing) ls.pop();
+  return ls.map((l, i) => `${String(i + 1).padStart(6)}  ${l}\n`).join('');
+}
+
 function escapes(s) {
   return s.replace(/\\(n|t|\\)/g, (_, c) => (c === 'n' ? '\n' : c === 't' ? '\t' : '\\'));
 }
@@ -56,6 +73,10 @@ export class Shell {
   constructor(machine) {
     this.machine = machine;
     this.cwd = HOME;
+    this.vars = { HOME, USER: 'you', SHELL: '/bin/sh' };
+    this.status = 0;
+    /** The page sets this to give `history` the lines that were typed. */
+    this.historyList = () => [];
   }
 
   /** Where the repository the person is working in lives: the nearest folder at or above the cwd with a .minigit. */
@@ -83,23 +104,33 @@ export class Shell {
     return hits.length ? hits : [word];
   }
 
+  /** Replace the variable markers in one word with their values. */
+  fill(word) { return word.replace(/\u0001([^\u0002]*)\u0002/g, (_, n) => this.expand(n)); }
+
+  /** What $NAME means in this shell. */
+  expand(name) {
+    if (name === '?') return this.status;
+    if (name === 'PWD') return this.cwd;
+    return this.vars[name] ?? '';
+  }
+
   /**
    * Run one line. Returns the output in order, plus flags for things only the page can do.
-   * @returns {Promise<{chunks:{stream:'out'|'err',text:string}[], clear?:boolean, reset?:boolean, ranMinigit?:boolean}>}
+   * Understands ;  &&  ||  |  >  >>  $VAR, quotes and * ? patterns.
+   * @returns {Promise<{chunks:{stream:'out'|'err'|'note',text:string}[], clear?:boolean, reset?:boolean, ranMinigit?:boolean}>}
    */
   async exec(line) {
     const result = { chunks: [], ranMinigit: false };
     const say = (stream, text) => { if (text) result.chunks.push({ stream, text }); };
     let tokens;
-    try { tokens = tokenize(line); } catch (e) { say('err', `sh: ${e.message}\n`); return result; }
-    if (tokens.some((t) => t.t === 'op' && t.v === '|')) { say('err', 'sh: pipes are not supported in this demo shell\n'); return result; }
+    try { tokens = tokenize(line, true); } catch (e) { say('err', `sh: ${e.message}\n`); this.status = 2; return result; }
 
-    // split into commands on && and ;
+    // split into command lists on && || ;
     const groups = [];
     let cur = [];
     let join = ';';
     for (const t of tokens) {
-      if (t.t === 'op' && (t.v === '&&' || t.v === ';')) { groups.push({ words: cur, join }); cur = []; join = t.v; }
+      if (t.t === 'op' && (t.v === '&&' || t.v === ';' || t.v === '||')) { groups.push({ words: cur, join }); cur = []; join = t.v; }
       else cur.push(t);
     }
     groups.push({ words: cur, join });
@@ -107,52 +138,74 @@ export class Shell {
     let code = 0;
     for (const g of groups) {
       if (g.join === '&&' && code !== 0) continue;
+      if (g.join === '||' && code === 0) continue;
       if (!g.words.length) continue;
-      // peel off a trailing redirection
-      let redirect = null;
-      const ops = g.words.findIndex((t) => t.t === 'op');
-      let words = g.words;
-      if (ops !== -1) {
-        const op = g.words[ops];
-        const target = g.words[ops + 1];
-        if (!target || target.t !== 'word' || g.words.length > ops + 2) { say('err', `sh: syntax error near '${op.v}'\n`); code = 2; continue; }
-        redirect = { mode: op.v, path: resolvePath(this.cwd, target.v) };
-        words = g.words.slice(0, ops);
+      // a pipeline: stages joined by |
+      const stages = [[]];
+      for (const t of g.words) { if (t.t === 'op' && t.v === '|') stages.push([]); else stages[stages.length - 1].push(t); }
+      let stdin = null;
+      for (let si = 0; si < stages.length; si++) {
+        const last = si === stages.length - 1;
+        const st = stages[si];
+        if (!st.length) { say('err', "sh: syntax error near '|'\n"); code = 2; break; }
+        // peel off a redirection
+        let redirect = null;
+        const ops = st.findIndex((t) => t.t === 'op');
+        let words = st;
+        if (ops !== -1) {
+          const op = st[ops];
+          const target = st[ops + 1];
+          if (!target || target.t !== 'word' || st.length > ops + 2) { say('err', `sh: syntax error near '${op.v}'\n`); code = 2; break; }
+          const tv = this.fill(target.v);
+          redirect = { mode: op.v, path: tv === '/dev/null' ? null : resolvePath(this.cwd, tv) };
+          words = st.slice(0, ops);
+        }
+        const args = [];
+        for (const w of words) {
+          if (w.t !== 'word') continue;
+          const v = this.fill(w.v);
+          if (w.quoted) args.push(v); else args.push(...this.glob(v, this.cwd));
+        }
+        // NAME=value on its own sets a variable
+        if (args.length && /^[A-Za-z_]\w*=/.test(args[0]) && !words[0].quoted) {
+          for (const a of args) { const m = /^([A-Za-z_]\w*)=(.*)$/s.exec(a); if (m) this.vars[m[1]] = m[2]; }
+          code = 0; stdin = ''; continue;
+        }
+        let name = args.shift();
+        if (name === 'sudo' && args.length) name = args.shift();
+        const r = await this.run(name, args, result, stdin);
+        code = r.code;
+        this.status = code;
+        const toText = (stream) => (r.chunks ? r.chunks.filter((c) => c.stream === stream).map((c) => c.text).join('') : r[stream === 'out' ? 'out' : 'err']);
+        if (r.chunks && r.chunks.some((c) => c.stream === 'note')) for (const c of r.chunks) if (c.stream === 'note') say('note', c.text);
+        if (last && !redirect && r.chunks) { for (const c of r.chunks) if (c.stream !== 'note') result.chunks.push(c); continue; }
+        const o = toText('out'); const e = toText('err');
+        say('err', e);
+        if (redirect) {
+          if (redirect.path && !this.machine.writeFile(redirect.path, o, { append: redirect.mode === '>>' })) { say('err', `sh: cannot write ${redirect.path}\n`); code = 1; }
+          stdin = '';
+        } else if (last) say('out', o);
+        else stdin = o;
       }
-      const args = [];
-      for (const w of words) {
-        if (w.t !== 'word') continue;
-        if (w.quoted) args.push(w.v); else args.push(...this.glob(w.v, this.cwd));
-      }
-      const name = args.shift();
-      const r = await this.run(name, args, result);
-      code = r.code;
-      if (redirect && r.chunks) {
-        r.out = r.chunks.filter((c) => c.stream === 'out').map((c) => c.text).join('');
-        r.err = r.chunks.filter((c) => c.stream === 'err').map((c) => c.text).join('');
-        r.chunks = null;
-      }
-      if (redirect) {
-        if (!this.machine.writeFile(redirect.path, r.out, { append: redirect.mode === '>>' })) { say('err', `sh: cannot write ${redirect.path}\n`); code = 1; }
-        say('err', r.err);
-      } else { say('out', r.out); say('err', r.err); }
-      if (r.chunks) result.chunks.push(...r.chunks);
     }
+    this.status = code;
     result.code = code;
     return result;
   }
 
-  async run(name, args, result) {
+  async run(name, args, result, stdin = null) {
     const m = this.machine;
     const out = (s) => ({ code: 0, out: s, err: '' });
     const fail = (s, code = 1) => ({ code, out: '', err: s });
     const abs = (p) => resolvePath(this.cwd, p);
     switch (name) {
-      case 'minigit': {
+      case 'minigit': case 'git': {
         const r = await m.run(args, this.cwd);
         result.ranMinigit = true;
         // keep the real order of stdout and stderr lines
-        return { code: r.code, out: '', err: '', chunks: r.mixed.map((c) => ({ stream: c.stream, text: c.text })) };
+        const chunks = r.mixed.map((c) => ({ stream: c.stream, text: c.text }));
+        if (name === 'git' && !this.gitNoted) { this.gitNoted = true; chunks.unshift({ stream: 'note', text: 'This page has minigit, not Git, so a git command runs the matching minigit command.' }); }
+        return { code: r.code, out: '', err: '', chunks };
       }
       case 'pwd': return out(this.cwd + '\n');
       case 'echo': {
@@ -169,18 +222,22 @@ export class Shell {
         return out(s);
       }
       case 'cat': {
-        if (!args.length) return fail('cat: give it a file name\n');
+        const number = args.includes('-n');
+        const files = args.filter((a) => a !== '-n' && a !== '-');
+        if (!files.length && stdin !== null) return out(number ? numbered(stdin) : stdin);
+        if (!files.length) return fail('cat: give it a file name\n');
         let o = ''; let e = ''; let code = 0;
-        for (const a of args) {
+        for (const a of files) {
           if (m.isDir(abs(a))) { e += `cat: ${a}: Is a directory\n`; code = 1; continue; }
           const t = m.readText(abs(a));
           if (t === null) { e += `cat: ${a}: No such file or directory\n`; code = 1; } else o += t;
         }
-        return { code, out: o, err: e };
+        return { code, out: number ? numbered(o) : o, err: e };
       }
       case 'ls': {
         const flags = args.filter((a) => a.startsWith('-')).join('');
         const all = flags.includes('a');
+        const long = flags.includes('l');
         const paths = args.filter((a) => !a.startsWith('-'));
         if (!paths.length) paths.push('.');
         let o = ''; let e = ''; let code = 0;
@@ -191,8 +248,14 @@ export class Shell {
             e += `ls: cannot access '${p}': No such file or directory\n`; code = 1; continue;
           }
           if (paths.length > 1) o += `${p}:\n`;
-          const names = list.filter((x) => all || !x.name.startsWith('.')).map((x) => (x.dir ? x.name + '/' : x.name));
-          o += names.length ? names.join('  ') + '\n' : '';
+          const shownList = list.filter((x) => all || !x.name.startsWith('.'));
+          if (long) {
+            const dirPath = abs(p);
+            o += shownList.map((x) => `${x.dir ? 'drwxr-xr-x' : '-rw-r--r--'}  ${String(x.dir ? (m.list(dirPath + '/' + x.name) || []).length : (m.readFile(dirPath + '/' + x.name) || []).length).padStart(6)}  ${x.dir ? x.name + '/' : x.name}\n`).join('');
+          } else {
+            const names = shownList.map((x) => (x.dir ? x.name + '/' : x.name));
+            o += names.length ? names.join('  ') + '\n' : '';
+          }
         }
         return { code, out: o, err: e };
       }
@@ -257,10 +320,158 @@ export class Shell {
         };
         return copy(from, to) ? out('') : fail(`cp: cannot copy ${paths[0]}\n`);
       }
+      case 'history': {
+        const list = this.historyList();
+        return out(list.map((l, i) => `${String(i + 1).padStart(4)}  ${l}\n`).join(''));
+      }
+      case 'whoami': return out('you\n');
+      case 'hostname': return out('minigit-demo\n');
+      case 'date': return out(new Date().toString() + '\n');
+      case 'uname': return out(args.includes('-a') ? 'WebAssembly minigit-demo (the real program, in your browser tab)\n' : 'WebAssembly\n');
+      case 'true': return out('');
+      case 'false': return { code: 1, out: '', err: '' };
+      case 'env': case 'printenv': return out(Object.entries({ ...this.vars, PWD: this.cwd }).map(([k, v]) => `${k}=${v}\n`).join(''));
+      case 'export': {
+        for (const a of args) { const mm = /^([A-Za-z_]\w*)=(.*)$/s.exec(a); if (mm) this.vars[mm[1]] = mm[2]; }
+        return out('');
+      }
+      case 'unset': for (const a of args) delete this.vars[a]; return out('');
+      case 'which': case 'type': {
+        let o = ''; let code = 0;
+        for (const a of args) { if (COMMANDS.includes(a) || a === 'git') o += `${a} is built into this page\n`; else { o += `${a}: not found\n`; code = 1; } }
+        return { code, out: o, err: '' };
+      }
+      case 'man': return fail(`man: there are no manual pages here. Try:  ${args[0] === 'git' ? 'minigit help' : (args[0] || 'minigit') + ' --help'}   or  help\n`);
+      case 'head': case 'tail': {
+        let n = 10; const files = [];
+        for (let i = 0; i < args.length; i++) {
+          if (args[i] === '-n') n = parseInt(args[++i], 10);
+          else if (/^-n\d+$/.test(args[i])) n = parseInt(args[i].slice(2), 10);
+          else if (/^-\d+$/.test(args[i])) n = parseInt(args[i].slice(1), 10);
+          else files.push(args[i]);
+        }
+        if (!Number.isFinite(n) || n < 0) return fail(`${name}: invalid number of lines\n`);
+        const pick = (text) => { const ls = text.split('\n'); if (ls[ls.length - 1] === '') ls.pop(); return (name === 'head' ? ls.slice(0, n) : ls.slice(Math.max(0, ls.length - n))).map((l) => l + '\n').join(''); };
+        if (!files.length) return stdin === null ? fail(`${name}: give it a file name\n`) : out(pick(stdin));
+        let o = ''; let e = ''; let code = 0;
+        for (const f of files) {
+          const t = m.readText(abs(f));
+          if (t === null) { e += `${name}: ${f}: No such file or directory\n`; code = 1; continue; }
+          if (files.length > 1) o += `==> ${f} <==\n`;
+          o += pick(t);
+        }
+        return { code, out: o, err: e };
+      }
+      case 'wc': {
+        const flags = args.filter((a) => /^-[lwc]+$/.test(a)).join('');
+        const files = args.filter((a) => !/^-[lwc]+$/.test(a));
+        const count = (t) => [t.split('\n').length - (t.endsWith('\n') || t === '' ? 1 : 0), (t.match(/\S+/g) || []).length, new TextEncoder().encode(t).length];
+        const fmt = (c, label) => {
+          const want = flags ? [flags.includes('l'), flags.includes('w'), flags.includes('c')] : [true, true, true];
+          return c.filter((_, i) => want[i]).map((x) => String(x).padStart(want.filter(Boolean).length > 1 ? 7 : 0)).join(' ') + (label ? ' ' + label : '') + '\n';
+        };
+        if (!files.length) return stdin === null ? fail('wc: give it a file name\n') : out(fmt(count(stdin), ''));
+        let o = ''; let e = ''; let code = 0;
+        for (const f of files) { const t = m.readText(abs(f)); if (t === null) { e += `wc: ${f}: No such file or directory\n`; code = 1; } else o += fmt(count(t), f); }
+        return { code, out: o, err: e };
+      }
+      case 'sort': {
+        const rev = args.includes('-r'); const num = args.includes('-n'); const uniq = args.includes('-u');
+        const files = args.filter((a) => !a.startsWith('-'));
+        let text = stdin;
+        if (files.length) { text = ''; for (const f of files) { const t = m.readText(abs(f)); if (t === null) return fail(`sort: ${f}: No such file or directory\n`); text += t; } }
+        if (text === null) return fail('sort: give it a file name\n');
+        let ls = text.split('\n'); if (ls[ls.length - 1] === '') ls.pop();
+        ls.sort(num ? (a, b) => parseFloat(a) - parseFloat(b) || (a < b ? -1 : a > b ? 1 : 0) : (a, b) => (a < b ? -1 : a > b ? 1 : 0));
+        if (rev) ls.reverse();
+        if (uniq) ls = ls.filter((l, i) => i === 0 || l !== ls[i - 1]);
+        return out(ls.map((l) => l + '\n').join(''));
+      }
+      case 'uniq': {
+        const count = args.includes('-c');
+        const files = args.filter((a) => !a.startsWith('-'));
+        const text = files.length ? m.readText(abs(files[0])) : stdin;
+        if (text === null) return fail(files.length ? `uniq: ${files[0]}: No such file or directory\n` : 'uniq: give it a file name\n');
+        const ls = text.split('\n'); if (ls[ls.length - 1] === '') ls.pop();
+        const rows = [];
+        for (const l of ls) { const last = rows[rows.length - 1]; if (last && last.l === l) last.n++; else rows.push({ l, n: 1 }); }
+        return out(rows.map((r) => (count ? String(r.n).padStart(4) + ' ' : '') + r.l + '\n').join(''));
+      }
+      case 'grep': {
+        let ignore = false; let number = false; let invert = false; let countOnly = false; let recursive = false; let fixed = false; let word = false;
+        const rest = [];
+        for (const a of args) {
+          if (/^-[a-zA-Z]+$/.test(a)) { for (const f of a.slice(1)) { if (f === 'i') ignore = true; else if (f === 'n') number = true; else if (f === 'v') invert = true; else if (f === 'c') countOnly = true; else if (f === 'r' || f === 'R') recursive = true; else if (f === 'F') fixed = true; else if (f === 'w') word = true; else if (f === 'E') { /* the same here */ } else return fail(`grep: unknown option -${f}\n`, 2); } }
+          else rest.push(a);
+        }
+        const pattern = rest.shift();
+        if (pattern === undefined) return fail('grep: usage: grep [-invcrFw] PATTERN [FILE...]\n', 2);
+        let re;
+        try { const src = fixed ? pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : pattern; re = new RegExp(word ? `\\b(?:${src})\\b` : src, ignore ? 'i' : ''); } catch { return fail(`grep: invalid pattern: ${pattern}\n`, 2); }
+        const sources = [];
+        if (!rest.length) { if (stdin === null) return fail('grep: give it a file name\n', 2); sources.push({ label: null, text: stdin }); }
+        const walk = (p, label) => {
+          if (m.isDir(p)) { for (const e of m.list(p)) if (!e.name.startsWith('.')) walk(p + '/' + e.name, label + '/' + e.name); }
+          else { const t = m.readText(p); if (t !== null) sources.push({ label, text: t }); }
+        };
+        let e = '';
+        for (const f of rest) {
+          const p = abs(f);
+          if (!m.exists(p)) { e += `grep: ${f}: No such file or directory\n`; continue; }
+          if (m.isDir(p)) { if (!recursive) { e += `grep: ${f}: Is a directory\n`; continue; } walk(p, f.replace(/\/+$/, '')); }
+          else sources.push({ label: f, text: m.readText(p) });
+        }
+        const prefix = sources.length > 1 || recursive || rest.length > 1;
+        let o = ''; let any = false;
+        for (const src of sources) {
+          const ls = src.text.split('\n'); if (ls[ls.length - 1] === '') ls.pop();
+          let n = 0;
+          ls.forEach((l, i) => {
+            if (re.test(l) === invert) return;
+            n++; any = true;
+            if (!countOnly) o += (src.label !== null && prefix ? src.label + ':' : '') + (number ? `${i + 1}:` : '') + l + '\n';
+          });
+          if (countOnly) o += (src.label !== null && prefix ? src.label + ':' : '') + n + '\n';
+        }
+        return { code: any || countOnly ? 0 : e ? 2 : 1, out: o, err: e };
+      }
+      case 'find': {
+        let start = '.'; let pat = null; let type = null;
+        for (let i = 0; i < args.length; i++) {
+          if (args[i] === '-name') pat = args[++i];
+          else if (args[i] === '-type') type = args[++i];
+          else if (!args[i].startsWith('-')) start = args[i];
+        }
+        if (!m.exists(abs(start))) return fail(`find: '${start}': No such file or directory\n`);
+        const re = pat ? new RegExp('^' + pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$') : null;
+        const lines = [];
+        const walk = (p, shownPath) => {
+          const isDir = m.isDir(p);
+          const base = shownPath.split('/').pop();
+          if ((!re || re.test(base)) && (!type || (type === 'd') === isDir)) lines.push(shownPath);
+          if (isDir) for (const e of m.list(p)) walk(p + '/' + e.name, shownPath.replace(/\/$/, '') + '/' + e.name);
+        };
+        walk(abs(start), start);
+        return out(lines.map((l) => l + '\n').join(''));
+      }
+      case 'tree': {
+        const root = abs(args.find((a) => !a.startsWith('-')) || '.');
+        if (!m.isDir(root)) return fail('tree: not a folder\n');
+        const lines = [args.find((a) => !a.startsWith('-')) || '.'];
+        const walk = (p, pre) => {
+          const es = (m.list(p) || []).filter((e) => !e.name.startsWith('.'));
+          es.forEach((e, i) => { const lastOne = i === es.length - 1; lines.push(pre + (lastOne ? '└── ' : '├── ') + e.name + (e.dir ? '/' : '')); if (e.dir) walk(p + '/' + e.name, pre + (lastOne ? '    ' : '│   ')); });
+        };
+        walk(root, '');
+        return out(lines.join('\n') + '\n');
+      }
+      case 'basename': return args.length ? out(args[0].replace(/\/+$/, '').split('/').pop() + '\n') : fail('basename: give it a path\n');
+      case 'dirname': return args.length ? out((args[0].replace(/\/+$/, '').split('/').slice(0, -1).join('/') || (args[0].startsWith('/') ? '/' : '.')) + '\n') : fail('dirname: give it a path\n');
+      case 'sleep': return out('');
+      case 'seq': { const [a, b] = args.length === 1 ? [1, +args[0]] : [+args[0], +args[1]]; let o = ''; for (let i = a; i <= b && i - a < 10000; i++) o += i + '\n'; return out(o); }
       case 'clear': result.clear = true; return out('');
       case 'reset': result.reset = true; return out('');
       case 'help': return out(HELP);
-      case 'git': return fail('git: this demo only has minigit. Try:  minigit status\n', 127);
       case 'vi': case 'vim': case 'nano': case 'code': case 'edit':
         return fail(`${name}: there is no editor here. Write a file with:  echo "some text" > file.txt\n`, 127);
       case 'exit': case 'logout': return fail('This is a sandbox you cannot leave. Type  reset  to start over.\n');
@@ -275,7 +486,7 @@ export class Shell {
     const words = head.trim() ? head.trim().split(/\s+/) : [];
     let candidates = [];
     if (words.length === 0) candidates = COMMANDS;
-    else if (words.length === 1 && words[0] === 'minigit') candidates = SUBCOMMANDS;
+    else if (words.length === 1 && (words[0] === 'minigit' || words[0] === 'git')) candidates = SUBCOMMANDS;
     else {
       const slash = word.lastIndexOf('/');
       const dirPart = slash === -1 ? '' : word.slice(0, slash + 1);
@@ -294,10 +505,15 @@ export class Shell {
 export const HELP = `minigit demo. Type minigit commands, or use these to make files:
 
   echo "text" > file.txt     write a file      (>> adds a line)
-  cat file.txt               show a file
-  ls  cd  pwd  mkdir  rm  mv  cp  touch
-  clear                      clear the screen
-  reset                      throw everything away and start again
+  cat file.txt               show a file       (-n numbers the lines)
+  ls -l  cd  pwd  mkdir -p  rm -r  mv  cp -r  touch  find  tree
+  grep -n  head  tail  wc  sort  uniq    (work on files, or after a |)
+  minigit log --oneline | head -n 3      pipes, && , || and ; all work
+  NAME=value  export  env  $NAME         variables
+  history  !!  !3                        what you typed, and run it again
+  git status                             runs minigit, with a note
+  clear                                  clear the screen
+  reset                                  throw everything away and start again
 
   minigit help               every minigit command
   Tab completes, Up and Down walk through earlier commands.

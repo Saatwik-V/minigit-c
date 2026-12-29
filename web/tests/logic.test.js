@@ -89,8 +89,8 @@ test('shell: files, redirects, quoting, cd and errors', async () => {
   assert.equal(shell.cwd, '/demo');
   assert.match((await sh(shell, 'cat nope.txt')).text, /No such file/);
   assert.match((await sh(shell, 'frob')).text, /command not found/);
-  assert.match((await sh(shell, 'git status')).text, /only has minigit/);
-  assert.match((await sh(shell, 'ls | wc')).text, /pipes are not supported/);
+  assert.match((await sh(shell, 'git status')).text, /minigit, not Git/);
+  assert.match((await sh(shell, 'ls | wc')).text, /^\s*\d+/);
   assert.equal((await sh(shell, 'false_cmd && echo no')).text.includes('no\n'), false);
   assert.equal((await sh(shell, 'echo one; echo two')).text, 'one\ntwo\n');
   assert.equal((await sh(shell, 'printf "a\\nb\\n"')).text, 'a\nb\n');
