@@ -105,12 +105,17 @@ export class Terminal {
     const div = document.createElement('div');
     div.className = 'line ' + className;
     div.innerHTML = html;
-    $('out').appendChild(div);
+    const out = $('out');
+    out.appendChild(div);
+    while (out.childElementCount > 1500) out.firstElementChild.remove();   // keep the page light after a long session
     this.scrollDown();
   }
   print(text, stream = 'out') {
     const body = text.endsWith('\n') ? text.slice(0, -1) : text;
-    for (const line of body.split('\n')) this.add('', decorate(line, stream));
+    const lines = body.split('\n');
+    const MAX = 400;
+    for (const line of lines.slice(0, MAX)) this.add('', decorate(line, stream));
+    if (lines.length > MAX) this.add('sys', esc(`... ${lines.length - MAX} more lines not shown. Add  | head  or  | grep  to narrow it down.`));
   }
   note(text) { this.add('sys', esc(text)); }
 

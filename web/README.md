@@ -8,7 +8,7 @@ web/
   public/minigit.wasm   the compiled program (built by wasm/build.sh, committed because Vercel has no zig)
   wasm/                 build.sh, plus compat.c/.h: mkstemp, fchmod and fsync, which WebAssembly's libc lacks
   src/minigit.js        runs the wasm with an in-memory WASI file system (also used by the tests, in Node)
-  src/shell.js          a tiny shell: echo, cat, ls, cd, mkdir, rm, mv, cp and minigit
+  src/shell.js          a small shell over the real program: pipes, redirects (< > >> 2> 2>&1), && || ;, $VAR, $(...), history (!! !n), grep, find, sort, diff, tee, xargs and more, plus minigit (and git as an alias)
   src/repo.js           parses `log --parents` and `status`, lays out the commit graph
   src/lab.js            helpers that drive the real program for each section: save a note, read its objects, copy a machine, Git's name formula
   src/labs/             one file per section: save, inside, branch, breakit, play (terminal), verify (proof)
@@ -31,7 +31,7 @@ When `docs/results/test-run.txt` or `mutation-check.txt` changes, copy it into `
 cd web
 npm ci
 npm run dev        # http://localhost:5173
-npm test           # parsers, shell, the lab helpers (save, branch conflict, fsck on a damaged copy), parity with a real disk, names checked against real Git, page numbers
+npm test           # parsers, shell (pipes, redirects, substitution, syntax errors), the lab helpers (save, branch conflict, fsck on a damaged copy), parity with a real disk, names checked against real Git, page numbers
 npm run build      # static site in dist/
 ```
 

@@ -19,7 +19,7 @@ decoration, so it was replaced by six sections you move between with tabs, Back/
 | Inside | A save is a few small files | Open the commit, folder and files with `cat-file -p` |
 | Branch | Two people can change one list | Run branch, edit, merge, and settle a real conflict (keep main, keep idea, keep both) |
 | Break it | Damage is noticed | Flip any bit of the stored file or delete it; `fsck` reports what it finds; put it back |
-| Terminal | Everything else | A terminal in an empty folder, with command chips and a live history graph |
+| Terminal | Everything else | A terminal in an empty folder, with command chips and a live history graph. The shell is JavaScript, the `minigit` commands are the real wasm; unknown commands say so instead of being guessed. Output is capped at 400 lines per command |
 | Proof | It matches real Git | Type text and compare minigit's name with Git's SHA-256 formula computed by the browser; recorded test output opens under each number |
 
 "Break it" works on a copy of the machine, so the Save and Branch sections are never affected by it.

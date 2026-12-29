@@ -75,3 +75,49 @@ test('errors still read like a shell, and unknown commands are named', async () 
   assert.match((await sh(shell, 'frobnicate --now')).text, /frobnicate: command not found/);
   assert.match((await sh(shell, 'echo hi |')).text, /syntax error/);
 });
+
+test('redirects: < , 2> , 2>&1 and /dev/null', async () => {
+  const { shell } = await fresh();
+  await sh(shell, 'echo hello > in.txt');
+  assert.equal((await sh(shell, 'cat < in.txt')).text, 'hello\n');
+  assert.equal((await sh(shell, 'cat nope 2>/dev/null; echo done')).text, 'done\n');
+  await sh(shell, 'cat nope 2> err.txt');
+  assert.match((await sh(shell, 'cat err.txt')).text, /No such file/);
+  assert.match((await sh(shell, 'cat nope 2>&1 | wc -l')).text, /1/);
+  assert.match((await sh(shell, 'cat < missing.txt')).text, /No such file/);
+});
+
+test('command substitution with $(...) and backticks', async () => {
+  const { shell } = await fresh();
+  assert.equal((await sh(shell, 'echo here: $(pwd)')).text, 'here: /demo\n');
+  assert.equal((await sh(shell, 'echo `echo inner`')).text, 'inner\n');
+  await sh(shell, 'minigit init');
+  await sh(shell, 'echo a > a.txt && minigit add a.txt && minigit commit -m one');
+  assert.match((await sh(shell, 'echo "head is $(minigit rev-parse HEAD)"')).text, /head is [0-9a-f]{7,}/);
+  assert.match((await sh(shell, 'echo "$(unknowncmd)"')).text, /not found/);
+});
+
+test('syntax errors are explained and never run half a command', async () => {
+  const { shell } = await fresh();
+  for (const bad of ['echo "open', "echo 'open", 'echo >', '| wc', '&& ls', 'ls ||']) {
+    const r = await sh(shell, bad);
+    assert.match(r.text, /sh: /, bad);
+    assert.ok(r.code !== 0, bad);
+  }
+  assert.equal((await sh(shell, '> blank.txt')).code, 0);
+  assert.match((await sh(shell, 'ls')).text, /blank\.txt/);
+});
+
+test('VAR=value prefix applies to one command only; tee, diff and xargs work', async () => {
+  const { shell } = await fresh();
+  assert.equal((await sh(shell, 'GREETING=hi echo $GREETING')).code, 0);
+  assert.equal((await sh(shell, 'echo "[$GREETING]"')).text, '[]\n');
+  await sh(shell, 'echo one | tee t.txt');
+  assert.equal((await sh(shell, 'cat t.txt')).text, 'one\n');
+  await sh(shell, 'printf "a\\nb\\n" > x.txt; printf "a\\nc\\n" > y.txt');
+  const d = await sh(shell, 'diff x.txt y.txt');
+  assert.equal(d.code, 1);
+  assert.equal(d.text, '< b\n> c\n');
+  assert.equal((await sh(shell, 'diff x.txt x.txt')).code, 0);
+  assert.equal((await sh(shell, 'echo x.txt | xargs cat')).text, 'a\nb\n');
+});
