@@ -42,17 +42,28 @@ export class Terminal {
     this.histPos = 0;
     this.queue = Promise.resolve();
     const input = $('cmd');
+    this.draft = '';
     $('form').addEventListener('submit', (ev) => {
       ev.preventDefault();
-      const line = input.value;
+      const raw = input.value;
       input.value = '';
+      this.draft = '';
+      const line = this.bang(raw);
+      if (line === null) return;
       this.remember(line);
       onUserLine(line);
     });
     input.addEventListener('keydown', (ev) => {
       const shell = this.getShell();
-      if (ev.key === 'ArrowUp') { ev.preventDefault(); if (this.histPos > 0) input.value = this.history[--this.histPos]; }
-      else if (ev.key === 'ArrowDown') { ev.preventDefault(); this.histPos = Math.min(this.history.length, this.histPos + 1); input.value = this.history[this.histPos] ?? ''; }
+      if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        if (this.histPos === this.history.length) this.draft = input.value;
+        if (this.histPos > 0) input.value = this.history[--this.histPos];
+      } else if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        this.histPos = Math.min(this.history.length, this.histPos + 1);
+        input.value = this.histPos === this.history.length ? this.draft : this.history[this.histPos];
+      }
       // Tab completes only when there is something to complete, so an empty prompt never traps the keyboard
       else if (ev.key === 'Tab' && !ev.shiftKey && input.value && shell) {
         ev.preventDefault();
@@ -65,8 +76,23 @@ export class Terminal {
     $('term-body').addEventListener('click', (ev) => { if (!ev.target.closest('button') && !getSelection().toString() && !input.disabled) input.focus({ preventScroll: true }); });
   }
 
+  /** !! and !3 and !prefix, as in a real shell. Returns the line to run, or null if there is nothing to run. */
+  bang(line) {
+    const t = line.trim();
+    const m = /^!(!|\d+|[A-Za-z].*)$/.exec(t);
+    if (!m) return line;
+    const h = this.history;
+    const hit = m[1] === '!' ? h[h.length - 1] : /^\d+$/.test(m[1]) ? h[+m[1] - 1] : [...h].reverse().find((x) => x.startsWith(m[1]));
+    if (hit === undefined) {
+      this.add('cmd', `<span class="ps">${esc(this.prompt())}</span> ${esc(line)}`);
+      this.print(`sh: ${t}: event not found\n`, 'err');
+      return null;
+    }
+    return hit;
+  }
+
   remember(line) {
-    if (line.trim() && this.history[this.history.length - 1] !== line) this.history.push(line);
+    if (line.trim()) this.history.push(line);
     this.histPos = this.history.length;
   }
   prompt() {
@@ -97,7 +123,7 @@ export class Terminal {
       let r;
       try { r = await shell.exec(line); } catch (e) { this.print(`sh: ${e && e.message ? e.message : e}\n`, 'err'); return {}; }
       if (r.clear) this.clear();
-      for (const c of coalesce(r.chunks)) this.print(c.text, c.stream);
+      for (const c of coalesce(r.chunks)) { if (c.stream === 'note') this.note(c.text); else this.print(c.text, c.stream); }
       $('ps').textContent = this.prompt();
       return r;
     });
